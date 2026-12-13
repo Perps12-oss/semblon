@@ -4554,11 +4554,9 @@ class ShellBridge(QObject):
             self._set_result("Open a photo first.\nNothing was interpreted.")
             return
         if self._intelligence_mode == "native":
-            self._set_result(
-                "Native intelligence is active.\n"
-                "Choose Local AI or Connected AI before Interpret with AI."
-            )
-            return
+            # Explicit Interpret is the Local AI opt-in. Native stays the
+            # session default until the user asks. This never selects Connected.
+            self.setIntelligenceMode("local")
         if self._ai_busy:
             self._set_result("An AI interpretation is already running.")
             return

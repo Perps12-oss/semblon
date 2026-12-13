@@ -7,10 +7,25 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 
+# Flat Connected estimate until a provider reports a positive price.
+# check_budget and record_spend must use the same figure or the cap never moves.
+CONNECTED_REQUEST_USD = 0.01
+
+
 @dataclass(frozen=True)
 class CostDecision:
     allowed: bool
     reason: str | None = None
+
+
+def charge_usd(provider_kind: str, reported_usd: float = 0.0) -> float:
+    """Spend to reserve and to record for one provider call."""
+    reported = float(reported_usd or 0.0)
+    if reported > 0:
+        return reported
+    if provider_kind == "connected":
+        return CONNECTED_REQUEST_USD
+    return 0.0
 
 
 def _day() -> str:

@@ -68,18 +68,31 @@ def _blob_path(slot: str) -> Path:
     return _config_dir() / f"cred-{safe}.dpapi"
 
 
-def _dpapi_store(slot: str, secret: str) -> None:
+def _pinned_blob(data: bytes):
+    """DATA_BLOB whose buffer stays referenced for the Crypt* call.
+
+    ``ctypes.cast`` does not keep ``create_string_buffer`` alive. The caller
+    must hold the returned buffer until CryptProtectData / CryptUnprotectData
+    returns, or ``pbData`` can point at freed memory.
+    """
     import ctypes
     from ctypes import wintypes
 
     class DATA_BLOB(ctypes.Structure):
         _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
 
+    buffer = ctypes.create_string_buffer(data)
+    blob = DATA_BLOB(len(data), ctypes.cast(buffer, ctypes.POINTER(ctypes.c_char)))
+    return blob, buffer
+
+
+def _dpapi_store(slot: str, secret: str) -> None:
+    import ctypes
+
     crypt32 = ctypes.windll.crypt32
     kernel32 = ctypes.windll.kernel32
-    raw = secret.encode("utf-8")
-    blob_in = DATA_BLOB(len(raw), ctypes.cast(ctypes.create_string_buffer(raw), ctypes.POINTER(ctypes.c_char)))
-    blob_out = DATA_BLOB()
+    blob_in, pinned = _pinned_blob(secret.encode("utf-8"))
+    blob_out = type(blob_in)()
     if not crypt32.CryptProtectData(
         ctypes.byref(blob_in), None, None, None, None, 0, ctypes.byref(blob_out)
     ):
@@ -89,6 +102,7 @@ def _dpapi_store(slot: str, secret: str) -> None:
         _blob_path(slot).write_bytes(data)
     finally:
         kernel32.LocalFree(blob_out.pbData)
+        del pinned
 
 
 def _dpapi_load(slot: str) -> str | None:
@@ -96,25 +110,22 @@ def _dpapi_load(slot: str) -> str | None:
     if not path.is_file():
         return None
     import ctypes
-    from ctypes import wintypes
-
-    class DATA_BLOB(ctypes.Structure):
-        _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
 
     crypt32 = ctypes.windll.crypt32
     kernel32 = ctypes.windll.kernel32
-    raw = path.read_bytes()
-    blob_in = DATA_BLOB(len(raw), ctypes.cast(ctypes.create_string_buffer(raw), ctypes.POINTER(ctypes.c_char)))
-    blob_out = DATA_BLOB()
+    blob_in, pinned = _pinned_blob(path.read_bytes())
+    blob_out = type(blob_in)()
     if not crypt32.CryptUnprotectData(
         ctypes.byref(blob_in), None, None, None, None, 0, ctypes.byref(blob_out)
     ):
+        del pinned
         return None
     try:
         data = ctypes.string_at(blob_out.pbData, blob_out.cbData)
         return data.decode("utf-8")
     finally:
         kernel32.LocalFree(blob_out.pbData)
+        del pinned
 
 
 def redact(value: str | None, keep: int = 4) -> str:

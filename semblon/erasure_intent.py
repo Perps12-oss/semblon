@@ -20,6 +20,17 @@ BRAIN_ERASURE_TABLES = frozenset(
         "brain_evidence",
         "brain_nodes",
         "brain_edges",
+        "brain_ai_observations",
+        "brain_ai_dependencies",
+        "brain_ai_activity",
+    }
+)
+# Third callback argument is media_id for these tables (see BEFORE DELETE triggers).
+_BRAIN_MEDIA_ID_TABLES = frozenset(
+    {
+        "brain_observations",
+        "brain_ai_observations",
+        "brain_ai_activity",
     }
 )
 
@@ -101,7 +112,11 @@ def _sql_erasure_ok(
 ) -> int:
     """SQLite callback: 1 allow, 0 deny.
 
-    For ``brain_observations``, the third argument is ``media_id``.
+    For ``brain_observations``, ``brain_ai_observations``, and
+    ``brain_ai_activity``, the third argument is ``media_id``.
+    ``brain_ai_dependencies`` carries no media id; a media-scoped intent
+    allows the cascade from an already-authorised observation delete,
+    the same way ``brain_evidence`` follows ``brain_observations``.
     """
     intent = current_erasure_intent()
     if intent is None:
@@ -112,7 +127,7 @@ def _sql_erasure_ok(
     if table_name in BRAIN_ERASURE_TABLES:
         if intent.scope != "media" or not intent.media_id:
             return 0
-        if table_name == "brain_observations":
+        if table_name in _BRAIN_MEDIA_ID_TABLES:
             mid = str(person_id or "").strip() or None
             return 1 if mid == intent.media_id else 0
         return 1

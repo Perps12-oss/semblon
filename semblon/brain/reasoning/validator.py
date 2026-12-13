@@ -64,8 +64,14 @@ def validate_claims(pack: EvidencePack, claims: list[dict[str, Any]]) -> Validat
         confidence = float(conf) if conf is not None else None
         caveats_raw = raw.get("caveats") or []
         caveats = [str(c) for c in caveats_raw] if isinstance(caveats_raw, list) else []
+        # An unknown or malformed citation is not knowledge. Drop the claim
+        # so its text and traits cannot be persisted or retrieved.
+        if not refs_ok:
+            if not rejected or not str(rejected[-1]).startswith(f"claim[{i}]:"):
+                rejected.append(f"claim[{i}]: invalid evidence refs")
+            continue
         # Citation integrity is necessary but not sufficient for support.
-        support = 0.25 if refs_ok and refs else 0.0
+        support = 0.25 if refs else 0.0
         if any(c in {"unconfirmed", "mock_provider"} for c in caveats):
             support = min(support, 0.2)
         out.append(

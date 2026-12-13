@@ -121,12 +121,28 @@ def collect_native_context(
             )
             parts.append(f"nobs:{row[0]}:{row[5]}")
 
-    if include_brain and _table_exists(conn, "brain_edges"):
+    if (
+        include_brain
+        and _table_exists(conn, "brain_edges")
+        and _table_exists(conn, "brain_nodes")
+    ):
         rows = conn.execute(
-            """SELECT id, edge_type, confidence, contradiction_state, updated_at
-               FROM brain_edges
-               WHERE contradiction_state != 'none'
-               ORDER BY id LIMIT 50"""
+            """SELECT e.id, e.edge_type, e.confidence, e.contradiction_state, e.updated_at
+               FROM brain_edges e
+               WHERE e.contradiction_state != 'none'
+                 AND (
+                   e.source_node_id IN (
+                     SELECT id FROM brain_nodes
+                     WHERE node_type='Photo' AND label=?
+                   )
+                   OR e.target_node_id IN (
+                     SELECT id FROM brain_nodes
+                     WHERE node_type='Photo' AND label=?
+                   )
+                 )
+               ORDER BY e.id
+               LIMIT 50""",
+            (media_id, media_id),
         ).fetchall()
         for row in rows:
             contradictions.append(

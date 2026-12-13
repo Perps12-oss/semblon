@@ -521,7 +521,7 @@ Item {
                 objectName: "interpretWithAi"
                 width: menuCol.width
                 label: "Interpret with AI"
-                hint: shell.intelligenceMode === "native" ? "Enable Local or Connected AI first" : "Optional reasoning · unconfirmed until reviewed"
+                hint: shell.intelligenceMode === "connected" ? "Connected AI · unconfirmed until reviewed" : "Local AI · unconfirmed until reviewed"
                 visible: viewer.previewId === ""
                 onActivated: moreMenu.pick(shell.interpretWithAi)
             }

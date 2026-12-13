@@ -6,6 +6,16 @@ import json
 import sqlite3
 from typing import Any
 
+# Placeholder, not a retrieval key. Unlabelled photos must not form one group.
+_NON_LINKING_TRAITS = frozenset({"unknown"})
+
+
+def _linking_trait(value: object) -> str:
+    token = str(value).strip().lower()
+    if not token or token in _NON_LINKING_TRAITS:
+        return ""
+    return token
+
 
 def active_traits_for_media(
     conn: sqlite3.Connection,
@@ -29,8 +39,10 @@ def active_traits_for_media(
         for claim in payload.get("claims") or []:
             if not isinstance(claim, dict):
                 continue
+            if claim.get("refs_ok") is False:
+                continue
             for trait in claim.get("traits") or []:
-                t = str(trait).strip().lower()
+                t = _linking_trait(trait)
                 if t:
                     traits.add(t)
     return sorted(traits)
@@ -51,7 +63,8 @@ def media_ids_matching_traits(
     """
     if hide_ai_knowledge or not ai_influences_retrieval or not traits:
         return []
-    wanted = {t.strip().lower() for t in traits if t.strip()}
+    wanted = {_linking_trait(t) for t in traits}
+    wanted.discard("")
     if not wanted:
         return []
     rows = conn.execute(
@@ -68,8 +81,10 @@ def media_ids_matching_traits(
         for claim in payload.get("claims") or []:
             if not isinstance(claim, dict):
                 continue
+            if claim.get("refs_ok") is False:
+                continue
             for trait in claim.get("traits") or []:
-                t = str(trait).strip().lower()
+                t = _linking_trait(trait)
                 if t in wanted:
                     found.add(t)
         if not found:

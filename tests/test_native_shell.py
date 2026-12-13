@@ -1967,3 +1967,46 @@ def test_gate_a_archive_similar_and_context_journey(tmp_path, monkeypatch):
         assert bridge.focusFileMissing is False
     finally:
         shutdown_shell(engine)
+
+
+def test_interpret_with_ai_opts_into_local_from_native(tmp_path, monkeypatch):
+    pytest.importorskip("PySide6")
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from semblon.application import Application
+    from semblon.native_shell.bridge import ShellBridge
+    from semblon.native_shell.model import ArchiveModel
+    from semblon.store import connect, init_db
+
+    photo = tmp_path / "a.jpg"
+    photo.write_bytes(b"photo")
+    store = tmp_path / "s.sqlite"
+    conn = connect(store)
+    init_db(conn)
+    conn.execute(
+        "INSERT INTO media VALUES (?,?,?,?,?,?,?,?)",
+        ("m1", "folder", str(photo), "h1", 10, 10, 1, 1),
+    )
+    conn.commit()
+    conn.close()
+    _app = QApplication.instance() or QApplication([])
+    app = Application(store)
+    bridge = ShellBridge(ArchiveModel(app), app)
+    try:
+        assert bridge.intelligenceMode == "native"
+        bridge.openFocus("m1")
+        bridge.interpretWithAi()
+        assert bridge.intelligenceMode == "local"
+        assert "Choose Local" not in bridge.resultText
+        check = connect(store)
+        try:
+            row = check.execute(
+                "SELECT lifecycle FROM brain_ai_observations WHERE media_id='m1'"
+            ).fetchone()
+            assert row is not None
+            assert row[0] == "active"
+        finally:
+            check.close()
+    finally:
+        bridge.shutdown()

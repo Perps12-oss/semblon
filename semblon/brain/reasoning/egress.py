@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlparse
 
+from semblon.brain.reasoning.cost import CONNECTED_REQUEST_USD
 from semblon.brain.reasoning.credentials import load_secret
 from semblon.brain.reasoning.evidence_pack import EvidencePack
 from semblon.brain.reasoning.providers import (
@@ -156,7 +157,7 @@ class EgressBoundary:
             model_version=provider.model_version,
             tokens_in=int(usage.get("prompt_tokens") or 0),
             tokens_out=int(usage.get("completion_tokens") or 0),
-            estimated_usd=0.0,
+            estimated_usd=CONNECTED_REQUEST_USD,
         )
 
     def _ollama(

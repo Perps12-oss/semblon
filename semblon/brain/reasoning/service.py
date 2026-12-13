@@ -6,10 +6,11 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Any
 
-from semblon.brain.reasoning.cost import check_budget, record_spend
+from semblon.brain.reasoning.cost import charge_usd, check_budget, record_spend
 from semblon.brain.reasoning.egress import EgressBoundary, EgressError
 from semblon.brain.reasoning.lifecycle import (
     list_active_for_media,
+    mark_stale_for_revision,
     persist_interpretation,
     record_activity,
 )
@@ -33,6 +34,17 @@ class InterpretResult:
     request_id: str | None
     error: str | None
     activity_outcome: str
+
+
+def _commit_activity(conn: sqlite3.Connection, **kwargs: Any) -> None:
+    """Persist an activity row before the caller returns.
+
+    ``sqlite3`` does not autocommit, and ``Application.interpret_with_ai``
+    closes its connection without committing. Refusals and provider errors
+    are the rows this log exists to keep.
+    """
+    record_activity(conn, **kwargs)
+    conn.commit()
 
 
 def interpret_media(
@@ -81,7 +93,7 @@ def interpret_media(
             authorised_endpoints=policy.authorised_endpoints,
         )
     except (LookupError, PermissionError, ValueError) as exc:
-        record_activity(
+        _commit_activity(
             conn,
             request_id=plan.pack.request_id,
             mode=mode.value,
@@ -100,17 +112,18 @@ def interpret_media(
             False, None, False, [], [], None, plan.pack.request_id, str(exc), "refused_route"
         )
 
+    estimate = charge_usd(provider.kind)
     budget = check_budget(
         conn,
         provider.name,
         max_requests_per_day=policy.max_requests_per_day,
         max_estimated_usd_per_day=policy.max_estimated_usd_per_day,
-        estimated_usd=0.01 if provider.kind == "connected" else 0.0,
+        estimated_usd=estimate,
         background=background,
         max_background_usd_per_day=policy.max_background_usd_per_day,
     )
     if not budget.allowed:
-        record_activity(
+        _commit_activity(
             conn,
             request_id=plan.pack.request_id,
             mode=mode.value,
@@ -134,7 +147,7 @@ def interpret_media(
     try:
         response = egress.dispatch(provider, plan.pack, image_bytes=image_bytes)
     except EgressError as exc:
-        record_activity(
+        _commit_activity(
             conn,
             request_id=plan.pack.request_id,
             mode=mode.value,
@@ -169,7 +182,7 @@ def interpret_media(
         for c in validated.claims
     ]
     if not claim_dicts:
-        record_activity(
+        _commit_activity(
             conn,
             request_id=plan.pack.request_id,
             mode=mode.value,
@@ -193,7 +206,7 @@ def interpret_media(
         )
 
     if not policy.permissions.persist_observations:
-        record_activity(
+        _commit_activity(
             conn,
             request_id=plan.pack.request_id,
             mode=mode.value,
@@ -208,7 +221,7 @@ def interpret_media(
             outcome="ephemeral_ok",
             tokens_in=response.tokens_in,
             tokens_out=response.tokens_out,
-            cost_estimate_usd=response.estimated_usd,
+            cost_estimate_usd=charge_usd(provider.kind, response.estimated_usd),
         )
         return InterpretResult(
             True, None, False, claim_dicts, [], provider.name, plan.pack.request_id,
@@ -220,6 +233,9 @@ def interpret_media(
         if ref.kind != "media":
             deps.append((ref.kind, ref.id, "evidence"))
 
+    # A new evidence revision must not leave the previous active row in retrieval.
+    mark_stale_for_revision(conn, media_id, plan.pack.evidence_revision)
+    spent = charge_usd(provider.kind, response.estimated_usd)
     outcome = persist_interpretation(
         conn,
         media_id=media_id,
@@ -242,10 +258,10 @@ def interpret_media(
         tokens_in=response.tokens_in,
         tokens_out=response.tokens_out,
         images=1 if image_bytes else 0,
-        estimated_usd=response.estimated_usd,
+        estimated_usd=spent,
         background=background,
     )
-    record_activity(
+    _commit_activity(
         conn,
         request_id=plan.pack.request_id,
         mode=mode.value,
@@ -264,7 +280,7 @@ def interpret_media(
         outcome="persisted" if not outcome.reused else "reused",
         tokens_in=response.tokens_in,
         tokens_out=response.tokens_out,
-        cost_estimate_usd=response.estimated_usd,
+        cost_estimate_usd=spent,
     )
 
     traits = active_traits_for_media(

@@ -71,7 +71,7 @@ class MockReasoningProvider:
             if pack.region is None
             else f"Object traits consistent with {label_bit}."
         )
-        traits = sorted({lbl.lower() for lbl in labels}) or ["unknown"]
+        traits = sorted({lbl.lower() for lbl in labels if str(lbl).strip()})
         claims = [
             {
                 "kind": "scene_interpretation" if pack.region is None else "object_interpretation",
