@@ -1,81 +1,51 @@
 # Semblon
 
-Local face intelligence. Working name `SEMBLON` (`SEM-blon`).
+Semblon is a local-first Windows desktop app for finding photos in your own archive. Browse by date, open a photo to inspect a detail, or review groups of similar faces. You decide who gets a name. You can leave uncertain matches unknown.
 
-Personal, local-first Windows CLI. One user. No cloud. Files stay put.
+The desktop app and command line share a local SQLite archive. Your original files stay in place when you index a folder.
 
-**Current:** FACE-002 → FACE-003 → FACE-004 → FACE-005 **validation recorded** (`docs/FACE-GATES.md`). Incremental ingest + inbox 1.1 on `main`. Live scale: 90 stills; confirmatory 22 pairs (FAR 0/11, FRR 1/11 at frozen 0.60). No 10k claim. eps=0.40 frozen. Cluster ≠ person. Identify vs named persons only.
+[Build status](docs/BUILD-STATUS.md) · [Contributing](CONTRIBUTING.md) · [Architecture](docs/ARCHITECTURE.md)
 
-`cluster → review → person → name`. Never `cluster = person`.
+## Try it on Windows
 
-S1 golden (repo record): `docs/S1-GOLDEN.md` — run `20260913T153515Z-1e915abe`, Windows ARM64, 90/85/78, 10/63/15, false merge 0, params frozen.
+Install Python 3.12 and open PowerShell in the repository root. Run the setup script once, then launch the PySide6 desktop app.
 
-## First use (simple)
-
-One-time setup in this folder (PowerShell or Command Prompt):
-
-```text
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\install-windows.ps1
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\install-windows.ps1
+.\semblon.cmd shell
 ```
 
-Equivalent by hand:
+For later launches, double-click `semblon.cmd`. To try visual analysis with a [sample image](docs/evidence/visual-discovery-corpus/a0.png) and no face models, run this from the same directory.
 
-```text
-py -3.12 -m venv .venv
-.venv\Scripts\python.exe -m pip install -U pip
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-.venv\Scripts\python.exe -m pip install -e ".[gui]"
+```powershell
+.\.venv\Scripts\python.exe -m semblon lab query --image .\docs\evidence\visual-discovery-corpus\a0.png
 ```
 
-Then **double-click `semblon.cmd`** to open the **PySide6 archive**: the Time lens over one library, open a memory, ask about the photo, and add a folder. The installer includes PySide6 (`pip install -e ".[gui]"`).
+### Face recognition
 
-**Status:** architecture migration **COMPLETE** (2026-10-05). Production UI is the **PySide6 archive** (`semblon shell`) → `Application`. Baseline: `docs/ARCHITECTURE.md`. The engine is Python. Tk Home, review-ui, and canvas are retired. `review.html` is retired. The QML tree under `tools/s8_toolkit_spike/` is a research spike, not this shell. Next work is the product (Field + Focus), not another shell.
+Supply the YuNet detector and SFace recogniser separately. Follow the [identity pack instructions](docs/IDENTITY-PACK.md) for filenames, placement and verification. Check the models before processing a small test folder. Replace the example path with your own.
 
-```text
-semblon.cmd shell
+```powershell
+.\.venv\Scripts\python.exe -m semblon lab models
+.\semblon.cmd process "D:\photos\sample"
 ```
 
-Or pass a path explicitly (no need to activate the venv, no need to copy a run id):
+`process` runs in the terminal. Open the desktop app to review the results. The default database is `%LOCALAPPDATA%\Semblon\store.sqlite`. Use `--store` with the same path for processing and viewing if you want a separate test archive.
 
-```text
-semblon.cmd process "D:\photos\dump"
-```
+The [current matching thresholds](semblon/identity_config.py) are provisional. The [earlier face evaluation](docs/FACE-GATES.md) describes a different model and cannot establish accuracy for YuNet and SFace.
 
-That will:
+## Manual installation
 
-1. Ingest the folder into `%LOCALAPPDATA%\Semblon\store.sqlite` (or pass `--store`)
-2. Cluster with the frozen S1 settings
-3. Leave the run in the library. Open it with `semblon shell` (double-click `semblon.cmd`)
+The package declares Python 3.11–3.14. Windows CI uses Python 3.12. To install manually, run these commands from the repository root.
 
-`semblon process` is synchronous and headless. It does not start a second job engine and it does not write `review.html`.
-
-Optional flags: `--store`, `--reprocess`, `--resume`.
-
-`buffalo_l` downloads on first run into `%USERPROFILE%\.insightface\models\buffalo_l` (internal evaluation only).
-
-## Install (power users)
-
-Python **3.11–3.14**, Windows x64 or ARM64 **native** (not x64 Python on ARM64).
-
-Work from the **repository root** (`...\GITHUB\SEMBRON`), not from inside `semblon\`. Put `.venv` at the repo root — never inside the package folder.
-
-```text
-cd C:\Users\S8633\Documents\GITHUB\SEMBRON
-
+```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-
-python -c "import sys; print(sys.executable)"
-# expect: ...\SEMBRON\.venv\Scripts\python.exe
-
 python -m pip install -U pip
 python -m pip install -r requirements.txt
 python -m pip install -e ".[gui]"
-
 semblon --help
 ```
-
-`pip install -r requirements.txt` then `pip install -e ".[gui]"` is required. That installs the pinned core runtime (`insightface`, `onnxruntime`, `opencv-python-headless`, `numpy`, `pillow`) plus the PySide6 production shell and registers the `semblon` console script.
 
 Optional feature stacks stay separate from the default install. Use either:
 
@@ -161,25 +131,10 @@ semblon memory events --store "D:\semblon\store.sqlite"
 
 Quote Windows paths. Put a space between `--out` and the next argument — do not glue `docs\runtime.md` onto another path.
 
-DBSCAN on `1 − cosine` for `status=ok` faces only (`eps=0.40`, `min_samples=2`) is a hypothesis. Name, merge, split, ignore, and note are decisions on the store (`review.py` / `review_board`). Cluster is not a person. The product place to look at the library is the PySide6 archive, not a generated HTML page.
+Review suggested groups before naming anyone. Appearance similarity alone cannot establish identity.
 
-Corrections write `decisions` rows. Naming links `cluster_person` and stamps `faces.person_id`; the cluster id is never the person id.
+## Further reading
 
-## Docs (core)
-
-| File | Role |
-|---|---|
-| `docs/PRODUCT.md` | frozen v1 (folder-first, face-first, local-first) |
-| `docs/CONTRACTS.md` | schema / CLI / runtime |
-| `docs/SEM-ARCH-V1.4.md` | architecture + planned-work authority |
-| `docs/COMPLETION-MATRIX.md` | authoritative completion / status matrix |
-| `docs/PRODUCTION-STATUS.md` | current production classification |
-| `docs/FACE-GATES.md` | closed FACE validation index |
-| `docs/runtime.md` | FACE-000 output (fill on each machine) |
-| `docs/licenses.md` | weights / licence record |
-
-Architecture may anticipate the future. Implementation must earn it. FaceKit / InsightFace is the identity engine. Other spaces must not silently influence identity.
-
-`pack_id` includes weight hashes. `buffalo_l` is a family name, not the compare key.
-
-Weights are for internal evaluation only. See `docs/licenses.md`.
+- [Product goals](docs/PRODUCT.md) and [roadmap](docs/ROADMAP.md)
+- [Runtime and CLI contracts](docs/CONTRACTS.md)
+- [Desktop architecture](docs/ARCHITECTURE.md) including the production `semblon shell` entry point. The earlier `tools/s8_toolkit_spike` remains a research spike.
