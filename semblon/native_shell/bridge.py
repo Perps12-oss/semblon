@@ -389,6 +389,10 @@ class ShellBridge(QObject):
         self._query_source = ""
         self._screen_query_mode = self._load_screen_query_mode()
         self._screen_query_state = "idle"
+        self._intelligence_mode = "native"  # native | local | connected
+        self._ai_hide = False
+        self._ai_panel_text = ""
+        self._ai_busy = False
         self._index_state = ""
         self._index_note = ""
         self._progress_seen: int | None = None
@@ -4667,6 +4671,126 @@ class ShellBridge(QObject):
             return
         lines = rec.get("lines") or [rec.get("reason") or "Nothing was searched."]
         self._set_result(_ask_lines(lines, self._mode))
+
+    @Property(str, notify=focusChanged)
+    def intelligenceMode(self) -> str:
+        return self._intelligence_mode
+
+    @Property(bool, notify=focusChanged)
+    def aiBusy(self) -> bool:
+        return self._ai_busy
+
+    @Property(str, notify=focusChanged)
+    def aiPanelText(self) -> str:
+        return self._ai_panel_text
+
+    @Slot(str)
+    def setIntelligenceMode(self, mode: str) -> None:
+        key = (mode or "native").strip().lower()
+        if key not in {"native", "local", "connected"}:
+            self._set_result("Intelligence mode must be native, local, or connected.")
+            return
+        self._intelligence_mode = key
+        if key == "native":
+            # Native excludes AI-derived retrieval influence; does not delete rows.
+            self._ai_hide = False
+        self.focusChanged.emit()
+        self._refresh_ai_panel()
+
+    @Slot()
+    def interpretWithAi(self) -> None:
+        """Explicit Focus AI interpret — distinct from Lens askPhoto."""
+        media_id = self._session.focus_id
+        if not media_id:
+            self._set_result("Open a photo first.\nNothing was interpreted.")
+            return
+        if self._intelligence_mode == "native":
+            self._set_result(
+                "Native intelligence is active.\n"
+                "Choose Local AI or Connected AI before Interpret with AI."
+            )
+            return
+        if self._ai_busy:
+            self._set_result("An AI interpretation is already running.")
+            return
+        self._ai_busy = True
+        self.focusChanged.emit()
+        region = None
+        if self._region_norm is not None:
+            x, y, w, h = self._region_norm
+            region = {"x": float(x), "y": float(y), "w": float(w), "h": float(h)}
+        try:
+            rec = self._jobs.interpret_with_ai(
+                media_id,
+                region=region,
+                mode=self._intelligence_mode,
+            )
+        except Exception as exc:  # noqa: BLE001
+            self._ai_busy = False
+            self.focusChanged.emit()
+            self._set_result(f"AI interpretation failed.\n{exc}")
+            return
+        self._ai_busy = False
+        if not rec.get("ok"):
+            self.focusChanged.emit()
+            self._set_result(rec.get("error") or "AI interpretation refused.")
+            return
+        claims = rec.get("claims") or []
+        lines = ["AI interpretation · unconfirmed"]
+        for claim in claims[:3]:
+            text = claim.get("text") if isinstance(claim, dict) else None
+            if text:
+                lines.append(str(text))
+            traits = claim.get("traits") if isinstance(claim, dict) else None
+            if traits:
+                lines.append("Traits: " + ", ".join(str(t) for t in traits[:8]))
+        related = rec.get("related_media") or []
+        if related:
+            lines.append(
+                f"Related by AI traits: {len(related)} photograph"
+                + ("s" if len(related) != 1 else "")
+            )
+        lines.append(
+            f"Provider {rec.get('provider_name') or 'unknown'} · "
+            f"{'reused prior observation' if rec.get('reused') else 'new observation'}"
+        )
+        self._ai_panel_text = "\n".join(lines)
+        self.focusChanged.emit()
+        self._set_result(self._ai_panel_text)
+
+    def _refresh_ai_panel(self) -> None:
+        media_id = self._session.focus_id
+        if not media_id or self._intelligence_mode == "native":
+            self._ai_panel_text = ""
+            return
+        try:
+            panel = self._jobs.ai_focus_panel(
+                media_id,
+                mode=self._intelligence_mode,
+                hide=self._ai_hide,
+            )
+        except Exception:  # noqa: BLE001
+            return
+        obs = panel.get("ai_observations") or []
+        if not obs:
+            self._ai_panel_text = "No AI observations for this photograph yet."
+            return
+        lines = ["AI interpretation"]
+        for row in obs[:2]:
+            payload = row.get("payload") or {}
+            for claim in (payload.get("claims") or [])[:1]:
+                if isinstance(claim, dict) and claim.get("text"):
+                    lines.append(str(claim["text"]))
+            lines.append(
+                f"{row.get('authority')} · {row.get('review_status')} · {row.get('provider_name')}"
+            )
+        traits = panel.get("traits") or []
+        if traits:
+            lines.append("Traits: " + ", ".join(traits[:8]))
+        related = panel.get("related_by_traits") or []
+        if related:
+            lines.append(f"Related by AI traits: {len(related)}")
+        self._ai_panel_text = "\n".join(lines)
 
     @Slot()
     def startScreenQuery(self) -> None:

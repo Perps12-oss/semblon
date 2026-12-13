@@ -126,10 +126,10 @@ def _face(conn, *, cluster_id="c1", person_id="p1", name="Ada"):
     conn.commit()
 
 
-def test_schema_stays_12(tmp_path):
+def test_schema_stays_13(tmp_path):
     conn = _seed(tmp_path)
     try:
-        assert SCHEMA_VERSION == "12"
+        assert SCHEMA_VERSION == "13"
     finally:
         conn.close()
 

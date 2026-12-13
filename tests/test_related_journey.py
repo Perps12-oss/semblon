@@ -101,7 +101,7 @@ def _seed(store) -> None:
     assert (
         conn.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone()[0]
         == SCHEMA_VERSION
-        == "12"
+        == "13"
     )
     conn.execute(
         """INSERT INTO runs(run_id, started_at, software_version, pack_id,

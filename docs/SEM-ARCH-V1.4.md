@@ -432,6 +432,25 @@ PERF: ARM64 + workers + provider + scale
 
 ---
 
+## J.2 Optional AI reasoning (authorised 2026-12-08)
+
+**ADR:** `docs/decisions/2026-12-08-optional-ai-reasoning.md`. **Design:** `docs/brain/REASONING.md`. **Completeness:** `docs/MWFP.md`.
+
+Cognitive extension of BRAIN — not a second application, JobEngine, or governor. Native intelligence remains default and independently complete. Branch prefix: `grok/ai-<slice>`.
+
+| Slice | Deliverable |
+|---|---|
+| AI-1 | Providers, OS-backed credentials, permissions, egress, cancellation, cost governance |
+| AI-2 | Capability router, typed evidence packs, deterministic task planning |
+| AI-3 | Focus interpret → validate → persist → provenance UI |
+| AI-4 | Knowledge lifecycle, dependencies, retrieval reuse, corrections |
+| AI-5 | Natural-language discovery → supported archive operations |
+| AI-6 | Object continuity, relationships, contradiction investigation |
+| AI-7 | Selective background reasoning + intelligence benchmarking |
+| AI-8 | BRAIN Studio / deeper workspace integration (after verticals prove value) |
+
+AI-1…AI-4 are the minimum cognitive foundation. Incremental delivery; not approval gates. Identity firewall unchanged. No silent local→cloud. Stop before push unless the task asks for push/PR.
+
 ## K) Governance and document precedence
 
 1. `docs/PRODUCT.md` is the product contract. `docs/BUILD-STATUS.md` is the evidence-backed build. `docs/ROADMAP.md` is the product-completion sequence. None of them reopens the shell.
@@ -450,6 +469,7 @@ Do not resurrect Tk Home as the product door, `review.html`, `review_chrome`, `l
 
 | Version | Date | Summary |
 |---|---|---|
+| V1.4.17 | 2026-12-08 | Optional AI reasoning authorised (AI-1…AI-8). PRODUCT/PROGRAMME local-first amended; MWFP + REASONING design. Native remains complete with AI disabled. |
 | V1.4.16 | 2026-10-24 | Lens rerank uses pool-relative features; synthetic rank bar PASS 5/5; weights unchanged. Confirmatory protocol and ship dispositions recorded. ANN out of ship. |
 | V1.4.15 | 2026-10-19 | Lens eval harness: labelled highlight / relevant / hard-neg tuples; synthetic ranks only; precision refused without confirmatory. ANN still parked. |
 | V1.4.14 | 2026-10-19 | Multimodal retrieval expansion points at the Lens-style ranking plan (`docs/decisions/2026-10-19-lens-style-retrieval.md`): language door, highlight decomposition, rerank, refinement spec. Vector DB stays parked. |

@@ -6,11 +6,13 @@
 **What closes the gap:** `docs/ROADMAP.md`.  
 **Why the wording changed:** `docs/decisions/2026-10-16-product-truth-layers.md`, `docs/decisions/2026-10-18-local-visual-discovery.md`.
 
-Semblon is a local visual memory you can look into. The defining act is to open something from your own archive, point at a thing in it, and find that thing again in your other pictures. The archive, people, time, and folders support that act. Faces are one capability, not the product identity. Uncertain identity remains uncertain. A local model does not invent a product, landmark, or species name. Processing and capability availability are represented honestly.
+Semblon is a local visual memory you can look into. The defining act is to open something from your own archive, point at a thing in it, and find that thing again in your other pictures. The archive, people, time, and folders support that act. Faces are one capability, not the product identity. Uncertain identity remains uncertain. A model does not invent a product, landmark, or species name as fact. Processing and capability availability are represented honestly.
+
+**Philosophy:** Local-first by architecture. Intelligent by design. AI-enhanced by choice.
 
 ## Who it is for
 
-One person. One Windows machine. Their files stay where they are. SQLite and the original files are authoritative. There is no cloud account, no shared library, and no ACC.
+One person. One Windows machine. Their files stay where they are. SQLite and the original files are authoritative. There is no cloud account required, no shared library, and no ACC. Optional Connected AI may leave the device only when the user explicitly authorises a provider, payload, and purpose.
 
 Windows x64 native and Windows ARM64 native are both first-class. x64-on-ARM64 is emulated, and the product says so.
 
@@ -20,8 +22,9 @@ Windows x64 native and Windows ARM64 native are both first-class. x64-on-ARM64 i
 2. Unknown is a valid result. A false merge is worse than a false split. A wrong identity is worse than unknown.
 3. A cluster, a track, a hypothesis, a review decision, and a named person are different things. Naming is a human act.
 4. A missing model, a missing file, and an empty match are different outcomes. The product says which one happened.
-5. Optional models stay optional. Colour, contours, text, and semantics do not silently become identity.
-6. Local-first includes honest offline behaviour. Semblon does not fetch identity weights on first use.
+5. Optional models stay optional. Colour, contours, text, semantics, and generative AI do not silently become identity.
+6. Local-first includes honest offline behaviour. Semblon does not fetch identity weights on first use. Native intelligence (existing engines + BRAIN) remains complete with generative AI disabled.
+7. Optional AI reasoning is user-chosen: Native (default), Local AI, or Connected AI. No silent local-to-cloud fallback. AI interpretations are attributable hypotheses until evidence and/or the user support them. See `docs/decisions/2026-12-08-optional-ai-reasoning.md`.
 
 ## Intended workflows
 
@@ -43,6 +46,8 @@ The library holds paths, display names, and biometric templates. That is special
 - Erase is explicit. The archive does not expire on its own.
 - Backups are copies of the store. A synced folder is not a private store.
 - Encryption at rest is part of the trust requirement for a non-author install. Until it exists, the threat model says the store is plaintext. See `docs/THREAT-MODEL.md`.
+- Connected AI transmits only what the user authorises (for example selected image or crop, extracted text, BRAIN summaries). The product discloses provider, destination, payload shape, and applicable retention. Activity is inspectable. Revoke stops new transmission; it cannot recall data already sent.
+- API credentials use OS-backed storage, not plaintext library rows.
 
 ## What success is
 
@@ -50,7 +55,7 @@ A person can add their own photos, open one, point at a thing, read an honest ac
 
 ## Out of the product
 
-Public lookup, live CCTV as a product, a shared or multi-user library, mobile, automatic identity, and a second identity engine. Folder watching is not the Add folder action. Research tools (`tools/s8_toolkit_spike`, the Live overlay) are not the product shell.
+Public lookup, live CCTV as a product, a shared or multi-user library, mobile, automatic identity, and a second identity engine. Folder watching is not the Add folder action. Research tools (`tools/s8_toolkit_spike`, the Live overlay) are not the product shell. Generative AI is never a mandatory dependency for ordinary archive use. Unauthorised cloud processing and silent promotion of AI interpretations into facts are out.
 
 ## Architecture that serves this contract
 
@@ -65,6 +70,7 @@ Schema and runtime contracts stay in `docs/CONTRACTS.md`. Engineering planned wo
 | Document | Job |
 |---|---|
 | `docs/PRODUCT.md` | This contract |
+| `docs/MWFP.md` | Desktop product-completeness ledger (Native must stand alone; AI opt-in) |
 | `docs/BUILD-STATUS.md` | What the checkout actually does, with evidence |
 | `docs/ROADMAP.md` | Ordered outcomes that close the gap |
 | `docs/decisions/` | Why direction changed, and the text that used to be current |
@@ -72,3 +78,4 @@ Schema and runtime contracts stay in `docs/CONTRACTS.md`. Engineering planned wo
 | `docs/SHELL-IA.md` | Historical Tk Home information architecture |
 | `docs/TIMELINE-VIEW.md` | Current production shell chrome |
 | `docs/UI-EXPOSURE-MAP.md` | Exposure inventory; historical sections are marked |
+| `docs/brain/REASONING.md` | Optional AI cognitive layer on BRAIN |

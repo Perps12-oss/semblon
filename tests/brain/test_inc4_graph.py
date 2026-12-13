@@ -90,7 +90,7 @@ def _add_region_embedding(conn, *, media_id: str, item_id: str, blob: bytes, pac
 def test_schema_12_graph_tables(tmp_path):
     conn = _seed(tmp_path)
     try:
-        assert SCHEMA_VERSION == "12"
+        assert SCHEMA_VERSION == "13"
         tables = {
             r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
         }

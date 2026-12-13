@@ -223,6 +223,71 @@ class Application:
 
         return run_visual_query(self.store, query, cancelled=cancelled).as_dict()
 
+    def interpret_with_ai(
+        self,
+        media_id: str,
+        *,
+        region: dict | None = None,
+        mode: str = "local",
+        permissions: dict | None = None,
+    ) -> dict:
+        """Optional AI interpret loop (ADR 2026-12-08). Never writes face identity."""
+        from semblon.brain.reasoning.permissions import AiPermissions, AiRuntimePolicy
+        from semblon.brain.reasoning.providers import MockReasoningProvider
+        from semblon.brain.reasoning.service import interpret_media
+        from semblon.store import connect
+
+        perms_raw = dict(permissions or {})
+        perms = AiPermissions(
+            analyse_selected=bool(perms_raw.get("analyse_selected", True)),
+            read_extracted_text=bool(perms_raw.get("read_extracted_text", False)),
+            read_media_metadata=bool(perms_raw.get("read_media_metadata", False)),
+            access_brain_knowledge=bool(perms_raw.get("access_brain_knowledge", True)),
+            analyse_related=bool(perms_raw.get("analyse_related", False)),
+            background_analysis=bool(perms_raw.get("background_analysis", False)),
+            persist_observations=bool(perms_raw.get("persist_observations", True)),
+        )
+        policy = AiRuntimePolicy(mode=mode, permissions=perms)
+        conn = connect(self.store)
+        try:
+            result = interpret_media(
+                conn,
+                str(media_id or ""),
+                policy,
+                [MockReasoningProvider()],
+                region=dict(region) if region else None,
+            )
+            return {
+                "ok": result.ok,
+                "observation_id": result.observation_id,
+                "reused": result.reused,
+                "claims": result.claims,
+                "related_media": result.related_media,
+                "provider_name": result.provider_name,
+                "request_id": result.request_id,
+                "error": result.error,
+                "outcome": result.activity_outcome,
+            }
+        finally:
+            conn.close()
+
+    def ai_focus_panel(self, media_id: str, *, mode: str = "native", hide: bool = False) -> dict:
+        from semblon.brain.reasoning.permissions import AiPermissions, AiRuntimePolicy
+        from semblon.brain.reasoning.service import focus_ai_panel
+        from semblon.store import connect
+
+        policy = AiRuntimePolicy(
+            mode=mode,
+            permissions=AiPermissions(),
+            hide_ai_knowledge=hide,
+            ai_influences_retrieval=(mode != "native" and not hide),
+        )
+        conn = connect(self.store)
+        try:
+            return focus_ai_panel(conn, str(media_id or ""), policy)
+        finally:
+            conn.close()
+
     def pause_job(self) -> None:
         self.engine.pause()
 

@@ -1,7 +1,7 @@
 # Decision — local Lens-style retrieval is a ranking system, not a model swap
 
 **Date:** 2026-10-19  
-**Status:** current — interactive path **IMPLEMENTED** (query spec, BM25, RRF, feature rerank, part/word chrome, after-grid match check). Eval harness **IMPLEMENTED**. Synthetic rank bar **PASS** (5/5) after pool-relative features; published weights unchanged. Precision refused unless `--eval-set confirmatory` (`docs/LENS-CONFIRMATORY.md`). Heavy VLM/ColQwen and ANN are **out of ship** for the interactive archive (see slice 8 and slice 9). Ship dispositions: `docs/SHIP-GATES.md`.  
+**Status:** current — interactive path **IMPLEMENTED** (query spec, BM25, RRF, feature rerank, part/word chrome, after-grid match check). Eval harness **IMPLEMENTED**. Synthetic rank bar **PASS** (5/5) after pool-relative features; published weights unchanged. Precision refused unless `--eval-set confirmatory` (`docs/LENS-CONFIRMATORY.md`). Heavy VLM/ColQwen and ANN remain **out of the interactive default path** (see slice 8 and slice 9). Optional Local/Connected AI may reassess heavy multimodal models only under governed execution and measurement (`docs/decisions/2026-12-08-optional-ai-reasoning.md`) — that does not automatically reinstate them on the interactive Lens path. Ship dispositions: `docs/SHIP-GATES.md`.  
 **Branch:** `cursor/lens-retrieval-strategy-1388` (cut from `origin/main` `86fdcbf`)  
 **Related:** `docs/PRODUCT.md`, `docs/BUILD-STATUS.md`, `docs/ROADMAP.md`, `docs/SEM-ARCH-V1.4.md`, `docs/decisions/2026-10-18-local-visual-discovery.md`, `docs/REGION-PACK.md`, `docs/OBJECT-PACK.md`
 

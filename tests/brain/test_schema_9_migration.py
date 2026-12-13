@@ -13,16 +13,16 @@ def test_schema_includes_nine_and_ten(tmp_path):
     conn = connect(tmp_path / "s.sqlite")
     init_db(conn)
     try:
-        assert SCHEMA_VERSION == "12"
+        assert SCHEMA_VERSION == "13"
         ver = conn.execute(
             "SELECT value FROM schema_meta WHERE key='schema_version'"
         ).fetchone()[0]
-        assert ver == "12"
+        assert ver == "13"
         versions = {
             int(r[0])
             for r in conn.execute("SELECT version FROM schema_migrations")
         }
-        assert {8, 9, 10, 11, 12} <= versions
+        assert {8, 9, 10, 11, 12, 13} <= versions
     finally:
         conn.close()
 
@@ -46,6 +46,10 @@ def test_migrate_from_schema_8_to_current(tmp_path):
     init_db(conn)
     try:
         for table in (
+            "brain_ai_cost_ledger",
+            "brain_ai_activity",
+            "brain_ai_dependencies",
+            "brain_ai_observations",
             "brain_edges",
             "brain_nodes",
             "brain_evidence",
@@ -59,17 +63,18 @@ def test_migrate_from_schema_8_to_current(tmp_path):
             "INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('schema_version', '8')"
         )
         conn.commit()
-        assert apply_migrations(conn) == 12
+        assert apply_migrations(conn) == 13
         tables = {
             r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
         }
         assert "brain_capabilities" in tables
         assert "brain_observations" in tables
         assert "brain_nodes" in tables
+        assert "brain_ai_observations" in tables
         ver = conn.execute(
             "SELECT value FROM schema_meta WHERE key='schema_version'"
         ).fetchone()[0]
-        assert ver == "12"
+        assert ver == "13"
     finally:
         conn.close()
 

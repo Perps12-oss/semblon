@@ -1,10 +1,12 @@
 # Semblon delivery roadmap
 
-**Product contract:** [`docs/PRODUCT.md`](PRODUCT.md) (frozen).  
+**Product contract:** [`docs/PRODUCT.md`](PRODUCT.md).  
+**Completeness ledger:** [`docs/MWFP.md`](MWFP.md).  
 **Evidence and statuses:** [`docs/BUILD-STATUS.md`](BUILD-STATUS.md) is the single status tracker.  
-**Architecture:** [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) stays closed.
+**Architecture:** [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) stays closed.  
+**Optional AI:** [`docs/decisions/2026-12-08-optional-ai-reasoning.md`](decisions/2026-12-08-optional-ai-reasoning.md).
 
-This file lists the product-completion sequence. It does not redefine the vision.
+This file lists the product-completion sequence. It does not redefine the vision. MWFP defines Desktop completeness; this file sequences outcomes that close gaps.
 
 ## Milestones
 
