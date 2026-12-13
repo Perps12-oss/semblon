@@ -190,3 +190,27 @@ def test_packaging_docs_honest_about_weights():
     matrix = (REPO / "docs" / "COMPLETION-MATRIX.md").read_text(encoding="utf-8")
     assert "MSI code" in matrix
     assert "UNAVAILABLE" in matrix
+
+
+def test_installer_inputs_and_notices_survive_wix_generation(tmp_path):
+    import re
+    payload = tmp_path / "payload"
+    fragment = tmp_path / "components.wxs"
+    subprocess.run([sys.executable, TOOLS_MSI / "stage-payload.py", "--out", payload], check=True)
+    subprocess.run([sys.executable, TOOLS_MSI / "generate-components.py",
+                    "--payload", payload, "--out", fragment], check=True)
+    sources = {node.attrib["Source"].replace(chr(92), "/").removeprefix("payload/")
+               for node in ET.parse(fragment).iterfind(".//{*}File")}
+    required = {"LICENSE", "THIRD_PARTY_LICENSES.md", "requirements.lock.txt",
+                "requirements.txt", "pyproject.toml", "semblon.cmd", "tools/assert_one_opencv.py",
+                "tools/install-windows.ps1", "tools/semblon-interactive.ps1",
+                "tools/msi/bootstrap-install.ps1", "docs/WINDOWS-ALPHA.md"}
+    required.update(p.relative_to(REPO).as_posix() for p in (REPO / "docs/notices").glob("*.txt"))
+    for rel in list(required):
+        if rel.endswith(".ps1"):
+            script = (REPO / rel).read_text(encoding="utf-8")
+            required.update(item.replace(chr(92), "/") for item in
+                            re.findall(r'Join-Path \$Root "((?:tools[\\/])[^"]+)"', script))
+    assert required <= sources
+    for rel in required:
+        assert (payload / rel).read_bytes() == (REPO / rel).read_bytes()

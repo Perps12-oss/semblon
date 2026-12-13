@@ -70,7 +70,16 @@ ALLOWLIST = [
     "pyproject.toml",
     "requirements.txt",
     "README.md",
-    "AGENTS.md",
+    "LICENSE",
+    "THIRD_PARTY_LICENSES.md",
+    "requirements.lock.txt",
+    "tools/assert_one_opencv.py",
+    "docs/IDENTITY-PACK.md",
+    "docs/WINDOWS-ALPHA.md",
+    "docs/evidence/visual-discovery-corpus/a0.png",
+    "docs/notices/nanodet-APACHE-2.0.txt",
+    "docs/notices/sface-APACHE-2.0.txt",
+    "docs/notices/yunet-MIT.txt",
     "docs/PACKAGING.md",
     "docs/licenses.md",
     "tools/install-windows.ps1",
@@ -112,14 +121,7 @@ def stage(repo: Path, out: Path, clean: bool = True) -> list[Path]:
     for rel in ALLOWLIST:
         src = repo / rel
         if not src.is_file():
-            # Optional docs may be absent in sparse checkouts; require core files.
-            if rel.startswith("docs/") or rel.startswith("packaging/"):
-                continue
-            if rel.startswith("tools/msi/") and rel.endswith(".py"):
-                continue
             raise SystemExit(f"missing required stage file: {rel}")
-        if not src.is_file():
-            continue
         _assert_not_forbidden(src, repo)
         target = out / rel
         target.parent.mkdir(parents=True, exist_ok=True)

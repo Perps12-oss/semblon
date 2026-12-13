@@ -1,5 +1,7 @@
 # Semblon
 
+[Windows alpha installation and CLI guide](docs/WINDOWS-ALPHA.md)
+
 Semblon is a local-first Windows desktop app for finding photos in your own archive. Browse by date, open a photo to inspect a detail, or review groups of similar faces. You decide who gets a name. You can leave uncertain matches unknown.
 
 The desktop app and command line share a local SQLite archive. Your original files stay in place when you index a folder.
