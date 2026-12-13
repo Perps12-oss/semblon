@@ -67,10 +67,10 @@ def _tags(conn, media_id: str, labels: list[str]) -> None:
     sync_tags_from_observations(conn, media_id)
 
 
-def test_schema_stays_12(tmp_path):
+def test_schema_stays_13(tmp_path):
     conn = _seed(tmp_path)
     try:
-        assert SCHEMA_VERSION == "12"
+        assert SCHEMA_VERSION == "13"
     finally:
         conn.close()
 

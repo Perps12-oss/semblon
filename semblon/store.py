@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-SCHEMA_VERSION = "12"
+SCHEMA_VERSION = "13"
 
 DDL = """
 PRAGMA journal_mode=WAL;
@@ -209,6 +209,10 @@ LIBRARY_TABLES = (
     "work_items",
     "eval_pairs",
     "eval_sets",
+    "brain_ai_cost_ledger",
+    "brain_ai_activity",
+    "brain_ai_dependencies",
+    "brain_ai_observations",
     "brain_evidence",
     "brain_edges",
     "brain_nodes",
@@ -541,6 +545,7 @@ MIGRATION_10_IDENTIFY_EVAL = _mod.MIGRATION_10_IDENTIFY_EVAL
 MIGRATION_10_TABLES = _mod.MIGRATION_10_TABLES
 MIGRATION_11_IDENTIFY_EVAL = _mod.MIGRATION_11_IDENTIFY_EVAL
 MIGRATION_12 = _mod.MIGRATION_12
+MIGRATION_13 = _mod.MIGRATION_13
 del _ilu, _Path, _brain_mig, _spec, _mod
 
 MIGRATIONS = (
@@ -555,6 +560,7 @@ MIGRATIONS = (
     (10, None),
     (11, None),
     (12, None),
+    (13, None),
 )
 
 
@@ -705,6 +711,8 @@ def apply_migrations(conn: sqlite3.Connection, *, fail_after: str | None = None)
             _apply_migration_11(conn, now)
         elif version == 12:
             _apply_migration_12(conn, now)
+        elif version == 13:
+            _apply_migration_13(conn, now)
         else:
             conn.executescript(sql)
             _stamp_schema(conn, version, now)
@@ -739,6 +747,11 @@ def _apply_migration_11(conn: sqlite3.Connection, now: str) -> None:
 def _apply_migration_12(conn: sqlite3.Connection, now: str) -> None:
     conn.executescript(MIGRATION_12)
     _stamp_schema(conn, 12, now)
+
+
+def _apply_migration_13(conn: sqlite3.Connection, now: str) -> None:
+    conn.executescript(MIGRATION_13)
+    _stamp_schema(conn, 13, now)
 
 
 def init_db(conn: sqlite3.Connection) -> None:

@@ -1,4 +1,4 @@
-"""BRAIN schema fragments for store.py migrations 9–12.
+"""BRAIN schema fragments for store.py migrations 9–13.
 
 Imported by store.py so the migration SQL stays with the brain package
 and is harder to lose if store.py is reset to schema 8.
@@ -234,7 +234,129 @@ BEGIN
 END;
 """
 
+# Optional AI cognitive layer (ADR 2026-12-08). Does not alter native
+# brain_observations uniqueness (ux_brain_observations_media_cap_pack).
+MIGRATION_13 = """
+CREATE TABLE IF NOT EXISTS brain_ai_observations (
+  id                  INTEGER PRIMARY KEY,
+  media_id            TEXT NOT NULL REFERENCES media(media_id) ON DELETE CASCADE,
+  region_x            REAL,
+  region_y            REAL,
+  region_w            REAL,
+  region_h            REAL,
+  capability_id       TEXT NOT NULL,
+  authority           TEXT NOT NULL,
+  review_status       TEXT NOT NULL,
+  lifecycle           TEXT NOT NULL,
+  provider_name       TEXT NOT NULL,
+  provider_kind       TEXT NOT NULL,
+  model_id            TEXT NOT NULL,
+  model_version       TEXT,
+  request_id          TEXT NOT NULL,
+  input_fingerprint   TEXT NOT NULL,
+  content_hash        TEXT NOT NULL,
+  evidence_revision   TEXT NOT NULL,
+  payload_json        TEXT NOT NULL,
+  confidence          REAL,
+  superseded_by       INTEGER REFERENCES brain_ai_observations(id),
+  created_at          TEXT NOT NULL,
+  updated_at          TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_brain_ai_obs_media
+  ON brain_ai_observations(media_id);
+CREATE INDEX IF NOT EXISTS ix_brain_ai_obs_lifecycle
+  ON brain_ai_observations(lifecycle, review_status);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_brain_ai_obs_active_identity
+  ON brain_ai_observations(
+    capability_id, provider_name, model_id, input_fingerprint
+  )
+  WHERE lifecycle = 'active';
+
+CREATE TABLE IF NOT EXISTS brain_ai_dependencies (
+  id                  INTEGER PRIMARY KEY,
+  observation_id      INTEGER NOT NULL REFERENCES brain_ai_observations(id) ON DELETE CASCADE,
+  depends_on_kind     TEXT NOT NULL,
+  depends_on_id       TEXT NOT NULL,
+  role                TEXT NOT NULL,
+  created_at          TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_brain_ai_deps_obs
+  ON brain_ai_dependencies(observation_id);
+CREATE INDEX IF NOT EXISTS ix_brain_ai_deps_target
+  ON brain_ai_dependencies(depends_on_kind, depends_on_id);
+
+CREATE TABLE IF NOT EXISTS brain_ai_activity (
+  id                  INTEGER PRIMARY KEY,
+  request_id          TEXT NOT NULL UNIQUE,
+  mode                TEXT NOT NULL,
+  provider_name       TEXT NOT NULL,
+  provider_kind       TEXT NOT NULL,
+  endpoint_host       TEXT,
+  destination_class   TEXT NOT NULL,
+  capability_id       TEXT NOT NULL,
+  media_id            TEXT,
+  permissions_json    TEXT NOT NULL,
+  egress_summary_json TEXT NOT NULL,
+  cost_estimate_usd   REAL,
+  tokens_in           INTEGER,
+  tokens_out          INTEGER,
+  outcome             TEXT NOT NULL,
+  error_redacted      TEXT,
+  created_at          TEXT NOT NULL,
+  finished_at         TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_brain_ai_activity_created
+  ON brain_ai_activity(created_at);
+
+CREATE TABLE IF NOT EXISTS brain_ai_cost_ledger (
+  id                  INTEGER PRIMARY KEY,
+  day_utc             TEXT NOT NULL,
+  provider_name       TEXT NOT NULL,
+  requests            INTEGER NOT NULL DEFAULT 0,
+  tokens_in           INTEGER NOT NULL DEFAULT 0,
+  tokens_out          INTEGER NOT NULL DEFAULT 0,
+  images              INTEGER NOT NULL DEFAULT 0,
+  estimated_usd       REAL NOT NULL DEFAULT 0,
+  background_usd      REAL NOT NULL DEFAULT 0,
+  UNIQUE(day_utc, provider_name)
+);
+
+CREATE TRIGGER IF NOT EXISTS trg_erasure_brain_ai_observations_bd
+BEFORE DELETE ON brain_ai_observations
+FOR EACH ROW
+BEGIN
+  SELECT CASE
+    WHEN semblon_erasure_ok('brain_ai_observations', NULL, OLD.media_id, NULL) = 1 THEN NULL
+    ELSE RAISE(ABORT, 'erasure intent required to delete brain AI observation')
+  END;
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_erasure_brain_ai_dependencies_bd
+BEFORE DELETE ON brain_ai_dependencies
+FOR EACH ROW
+BEGIN
+  SELECT CASE
+    WHEN semblon_erasure_ok('brain_ai_dependencies', NULL, NULL, NULL) = 1 THEN NULL
+    ELSE RAISE(ABORT, 'erasure intent required to delete brain AI dependency')
+  END;
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_erasure_brain_ai_activity_bd
+BEFORE DELETE ON brain_ai_activity
+FOR EACH ROW
+BEGIN
+  SELECT CASE
+    WHEN semblon_erasure_ok('brain_ai_activity', NULL, OLD.media_id, NULL) = 1 THEN NULL
+    ELSE RAISE(ABORT, 'erasure intent required to delete brain AI activity')
+  END;
+END;
+"""
+
 BRAIN_LIBRARY_TABLES = (
+    "brain_ai_cost_ledger",
+    "brain_ai_activity",
+    "brain_ai_dependencies",
+    "brain_ai_observations",
     "brain_evidence",
     "brain_edges",
     "brain_nodes",

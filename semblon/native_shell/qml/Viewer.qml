@@ -517,6 +517,14 @@ Item {
             Tool { objectName: "duplicatesDoor"; width: menuCol.width; label: "Find copies of this photo"; hint: "Ctrl+D"; onActivated: moreMenu.pick(shell.scanDuplicates) }
             Tool { objectName: "nameThisArea"; width: menuCol.width; label: "Describe this area"; visible: shell.selectionOnFocus && !shell.identifyBusy; onActivated: moreMenu.pick(shell.nameSelection) }
             Tool { objectName: "askPhoto"; width: menuCol.width; label: "Ask about this photo"; onActivated: moreMenu.pick(shell.askPhoto) }
+            Tool {
+                objectName: "interpretWithAi"
+                width: menuCol.width
+                label: "Interpret with AI"
+                hint: shell.intelligenceMode === "native" ? "Enable Local or Connected AI first" : "Optional reasoning · unconfirmed until reviewed"
+                visible: viewer.previewId === ""
+                onActivated: moreMenu.pick(shell.interpretWithAi)
+            }
             Tool { width: menuCol.width; label: "Who is this?"; visible: shell.selectedObservationId !== ""; onActivated: moreMenu.pick(function () { shell.reviewFaceGroup(shell.selectedObservationId) }) }
             Tool { objectName: "screenQueryAction"; width: menuCol.width; label: "Pick on screen"; hint: "Ctrl+Shift+S"; visible: shell.screenQueryAvailable && !shell.screenQueryInProgress; onActivated: moreMenu.pick(shell.startScreenQuery) }
             Tool { objectName: "screenQueryModeAction"; width: menuCol.width; label: shell.screenQueryModeLabel; visible: shell.screenQueryAvailable; onActivated: moreMenu.pick(shell.toggleScreenQueryMode) }

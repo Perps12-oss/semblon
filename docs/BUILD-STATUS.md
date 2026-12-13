@@ -1,3 +1,15 @@
+## Current branch addendum — Optional AI reasoning foundation (2026-12-08)
+
+**Branch:** `grok/ai-reasoning-foundation` · **Schema:** **13** · **ADR:** `docs/decisions/2026-12-08-optional-ai-reasoning.md`
+
+Optional Native / Local / Connected AI as a BRAIN cognitive extension. Native `brain_observations` uniqueness preserved. New `brain_ai_*` tables with authority / review_status / lifecycle, dependencies, activity, cost ledger. Package `semblon/brain/reasoning/` — planner, evidence pack, router, egress, permissions, cost, mock provider, trait retrieval reuse. Focus **Interpret with AI** (distinct from Lens askPhoto) via `Application.interpret_with_ai` + shell bridge. PRODUCT / PROGRAMME / MWFP / SEM-ARCH AI-1…AI-8 updated. Connected HTTP adapters exist behind egress; default Application path uses MockReasoningProvider until credentials are configured.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests/brain/test_reasoning.py tests/test_schema.py tests/brain/test_schema_9_migration.py -q
+```
+
+**Result:** `tests/brain/test_reasoning.py` + schema migration checks — **22 passed** (targeted). Full suite not run on this pass. Mock provider only for quality claims; Connected live quality not verified.
+
 ## Current branch addendum — Related to this photo (2026-11-05)
 
 **Branch:** `grok/related-to-photo` · **Schema:** **12** · **Base:** `da5b0c2` (PR #221).

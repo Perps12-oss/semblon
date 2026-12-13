@@ -55,7 +55,7 @@ P4 and BRAIN share the branch by accident of sequence. BRAIN raised schema 8→1
 9. **Singleton `n=1` → ObjectCluster `candidate`**, not dropped.
 10. **No `identify_evaluations` row for clustering.** Graph state ≠ evaluation.
 11. **`confidence_model_version=1`** in `semblon/brain/confidence.py`.
-12. **Zero new inference models** through Inc 11. The pilot does not write region crops. Dense patch search stays the product path (`KNOWN-ISSUES.md`).
+12. **Zero new inference models** through Inc 11. The pilot does not write region crops. Dense patch search stays the product path (`KNOWN-ISSUES.md`). **Superseded for optional reasoning only:** ADR 2026-12-08 authorises optional Local/Connected generative models as a BRAIN cognitive extension (`docs/brain/REASONING.md`). Native Inc 1–11 covenants otherwise stand. Identity firewall unchanged.
 
 ---
 

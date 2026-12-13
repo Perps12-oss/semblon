@@ -52,7 +52,7 @@ A test that fails only because a proposed column is missing is not evidence of a
 
 ## Local-first
 
-No cloud APIs, OpenAI, Google Cloud Vision, or generative AI. Local CV/ML remain permitted.
+No **unauthorised** cloud APIs or generative AI. Native intelligence (local CV/ML + BRAIN) remains the default and must work with generative AI disabled. Optional Local AI and Connected AI are permitted only under explicit user mode, permissions, egress boundary, and cost governance (`docs/decisions/2026-12-08-optional-ai-reasoning.md`). No silent local-to-cloud fallback. Identity remains FaceKit-local; AI never writes `faces.person_id`.
 
 ## Production chain (must preserve)
 

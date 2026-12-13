@@ -63,7 +63,8 @@ The sheet does not name anyone and does not assign `faces.person_id`.
 
 ## Not in this slice
 
-- Discover dashboard, natural-language search, graph drawing.
+- Discover dashboard, graph drawing.
+- Natural-language archive discovery remains out of **Related**. Authorised separately as optional AI reasoning (SEM-ARCH AI-5; `docs/brain/REASONING.md`; ADR 2026-12-08) — not a Related non-goal forever.
 - Running object clustering or region-crop ingest when Related opens.
 - Pairing two objects that have no `SAME_AS` suggestion yet.
 - A crop thumbnail tighter than the photograph itself.
