@@ -30,3 +30,7 @@ The test suite can run without private identity weights. For manual face recogni
 - Check the [build status](docs/BUILD-STATUS.md) and [architecture](docs/ARCHITECTURE.md). Keep UI changes in the PySide6 shell and route domain operations through `Application`.
 - Preserve the distinction between a suggested face group and a confirmed person. Include an unknown case when changing review behaviour.
 - Add a focused regression test for a bug fix. Describe the user-visible change, commands run, results and any checks still outstanding. For UI changes, include the steps you exercised in the desktop app.
+
+## Licensing contributions
+
+By submitting original code to Semblon Desktop, you agree to license it under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`). Submit only work you have the right to contribute. For third-party material, identify its source and licence and preserve its notices.

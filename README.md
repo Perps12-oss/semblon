@@ -138,3 +138,11 @@ Review suggested groups before naming anyone. Appearance similarity alone cannot
 - [Product goals](docs/PRODUCT.md) and [roadmap](docs/ROADMAP.md)
 - [Runtime and CLI contracts](docs/CONTRACTS.md)
 - [Desktop architecture](docs/ARCHITECTURE.md) including the production `semblon shell` entry point. The earlier `tools/s8_toolkit_spike` remains a research spike.
+
+## Licence
+
+Copyright © 2026 Stephen k.
+
+Semblon Desktop's original code is licensed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`). It comes without warranty, to the extent permitted by law.
+
+Third-party code, fonts and model weights retain their own terms. See the [third-party notices](THIRD_PARTY_LICENSES.md) and [model redistribution rules](docs/licenses.md).
