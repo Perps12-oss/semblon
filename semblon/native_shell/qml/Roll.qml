@@ -836,7 +836,7 @@ Item {
         id: arrival
         objectName: "emptyState"
         anchors.fill: parent
-        visible: shell.empty && !shell.jobActive
+        visible: shell.empty && shell.photoCount === 0 && photoCount === 0 && !shell.jobActive
         opacity: visible ? 1 : 0
 
         Rectangle {

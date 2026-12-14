@@ -10,7 +10,8 @@ Item {
     signal settingsRequested()
     signal paletteRequested()
     property bool receded: false       // set by the window while the Roll scrolls
-    readonly property bool empty: shell.empty
+    property int pictureCount: 0
+    readonly property bool empty: shell.empty && shell.photoCount === 0 && pictureCount === 0
     readonly property alias field: entry
     implicitHeight: panel.height + 12
 

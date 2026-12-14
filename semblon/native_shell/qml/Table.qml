@@ -118,6 +118,7 @@ Window {
         anchors.bottom: parent.bottom
         visible: !viewer.active && !people.active && !tidy.active && !related.active
         receded: rollView.scrolling
+        pictureCount: rollView.count
         onPeopleRequested: shell.openPeople()
         onMomentsRequested: { shell.setFacet("moments"); win.momentsOpen = true }
         onSettingsRequested: win.settingsOpen = true
@@ -149,14 +150,14 @@ Window {
         Tool {
             objectName: "discoverButton"
             label: "Discover"
-            visible: !shell.empty
+            visible: !shell.empty || rollView.count > 0
             primary: true
             onActivated: win.discoverOpen = true
         }
         Tool {
             objectName: "addFolder"
             label: "Add a folder"
-            visible: !shell.empty
+            visible: !shell.empty || rollView.count > 0
             onActivated: shell.addFolder()
         }
         Tool { label: "Settings"; onActivated: win.settingsOpen = true }

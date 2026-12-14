@@ -1196,6 +1196,7 @@ class ShellBridge(QObject):
             self._calendar_month = default_calendar_month(day_map)
         self._apply_scope_view()
         self._timeline_loading = False
+        self._note_library_presence()
         self.editorialChanged.emit()
 
     def _sync_calendar_month(self, month_label: str, *, rebuild: bool = True) -> None:
@@ -7093,7 +7094,6 @@ class ShellBridge(QObject):
         else:
             self._model.reload()
         self._events.record(LIBRARY_CHANGED, {"count": int(self._jobs.archive_count())})
-        empty = self._jobs.archive_count() == 0
         if editorial:
             self._reload_editorial()
         focus_id = self._session.focus_id
@@ -7103,9 +7103,32 @@ class ShellBridge(QObject):
             self.focusChanged.emit()
         self.diagnosticsChanged.emit()
         self.libraryChanged.emit()
-        if empty != self._empty:
-            self._empty = empty
-            self.emptyChanged.emit()
+        self._note_library_presence()
+
+    def _pictures_on_file(self) -> bool:
+        """True when the roll can show something, even if the read-only count is still zero."""
+        if int(self._photo_count or 0) > 0 or int(self._video_count or 0) > 0:
+            return True
+        try:
+            if int(self._model.rowCount()) > 0:
+                return True
+        except (TypeError, ValueError):
+            pass
+        try:
+            return int(self._jobs.archive_count()) > 0
+        except (TypeError, ValueError):
+            return False
+
+    def _note_library_presence(self) -> None:
+        empty = not self._pictures_on_file()
+        if empty == self._empty:
+            return
+        self._empty = empty
+        state = "empty" if empty else "ready"
+        if state != self._surface_state:
+            self._surface_state = state
+            self.surfaceChanged.emit()
+        self.emptyChanged.emit()
 
 
 def _format_span(seconds: float) -> str:
