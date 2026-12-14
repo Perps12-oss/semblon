@@ -335,7 +335,7 @@ Item {
                     color: "transparent"
                     border.width: sticky ? 2 : 3
                     border.color: Theme.amber
-                    Rectangle { anchors.fill: parent; radius: parent.radius; color: Theme.amber; opacity: sticky ? 0.06 : 0.12 }
+                    Rectangle { anchors.fill: parent; radius: parent.radius; color: Theme.amber; opacity: selectionBox.sticky ? 0.06 : 0.12 }
                     // Google-Lens style L-brackets at the four corners (sticky only).
                     Repeater {
                         model: selectionBox.sticky ? 4 : 0

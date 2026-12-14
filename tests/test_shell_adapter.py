@@ -408,3 +408,35 @@ def test_shell_exposes_facet_settings_and_similar(tmp_path, monkeypatch):
     root.close()
     shutdown_shell(engine)
     app.processEvents()
+
+
+def test_closing_the_window_does_not_print_a_missing_shell(tmp_path):
+    pytest.importorskip("PySide6")
+    import subprocess
+    import sys
+
+    store = tmp_path / "store.sqlite"
+    script = (
+        "import os\n"
+        "os.environ['QT_QPA_PLATFORM'] = 'offscreen'\n"
+        "from pathlib import Path\n"
+        "from PySide6.QtWidgets import QApplication\n"
+        "from semblon.native_shell.host import build_shell, shutdown_shell\n"
+        "app = QApplication.instance() or QApplication([])\n"
+        f"store = Path({str(store)!r})\n"
+        "_app, engine = build_shell(store, app=app)\n"
+        "app.processEvents()\n"
+        "shutdown_shell(engine)\n"
+        "app.processEvents()\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", script],
+        capture_output=True,
+        text=True,
+        cwd=str(Path(__file__).resolve().parents[1]),
+        check=False,
+    )
+    blob = proc.stdout + proc.stderr
+    assert proc.returncode == 0, blob
+    assert "of null" not in blob, blob
+    assert "sticky is not defined" not in blob, blob

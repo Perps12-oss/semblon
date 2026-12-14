@@ -100,15 +100,22 @@ def build_shell(store: Path | None = None, app: QApplication | None = None):
 
 
 def shutdown_shell(engine: QQmlApplicationEngine) -> None:
-    """Tear the shell down on the GUI thread: stop the timer, then flush deferred deletes."""
+    """Tear the shell down on the GUI thread: stop the timer, then flush deferred deletes.
+
+    The window is destroyed while ``shell`` still exists. Clearing that context
+    property first makes every binding read null and prints a TypeError per property.
+    """
     bridge = getattr(engine, "_semblon_bridge", None)
     if bridge is not None:
         bridge.shutdown()
-    ctx = engine.rootContext()
-    for name in ("shell", "archiveModel", "similarModel", "peopleModel"):
-        ctx.setContextProperty(name, None)
     for root in list(engine.rootObjects()):
         root.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    QCoreApplication.processEvents()
+    ctx = engine.rootContext()
+    if ctx is not None:
+        for name in ("shell", "archiveModel", "similarModel", "peopleModel"):
+            ctx.setContextProperty(name, None)
     engine._semblon_bridge = None  # type: ignore[attr-defined]
     engine._semblon_model = None  # type: ignore[attr-defined]
     engine._semblon_similar = None  # type: ignore[attr-defined]
