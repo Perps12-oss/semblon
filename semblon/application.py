@@ -231,9 +231,13 @@ class Application:
         mode: str = "local",
         permissions: dict | None = None,
     ) -> dict:
-        """Optional AI interpret loop (ADR 2026-12-08). Never writes face identity."""
+        """Optional AI interpret loop (ADR 2026-12-08). Never writes face identity.
+
+        The active mode selects one authorised provider. Native refuses.
+        Local does not fall through to Connected. The mock reasoner is not used.
+        """
         from semblon.brain.reasoning.permissions import AiPermissions, AiRuntimePolicy
-        from semblon.brain.reasoning.providers import MockReasoningProvider
+        from semblon.brain.reasoning.registry import resolve_providers
         from semblon.brain.reasoning.service import interpret_media
         from semblon.store import connect
 
@@ -247,14 +251,19 @@ class Application:
             background_analysis=bool(perms_raw.get("background_analysis", False)),
             persist_observations=bool(perms_raw.get("persist_observations", True)),
         )
-        policy = AiRuntimePolicy(mode=mode, permissions=perms)
+        resolved = resolve_providers(mode)
+        policy = AiRuntimePolicy(
+            mode=mode,
+            permissions=perms,
+            authorised_endpoints=resolved.endpoints,
+        )
         conn = connect(self.store)
         try:
             result = interpret_media(
                 conn,
                 str(media_id or ""),
                 policy,
-                [MockReasoningProvider()],
+                list(resolved.providers),
                 region=dict(region) if region else None,
             )
             return {
