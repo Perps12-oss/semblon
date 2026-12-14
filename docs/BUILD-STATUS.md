@@ -2,13 +2,15 @@
 
 **Branch:** `grok/ai-reasoning-foundation` · **Schema:** **13** · **ADR:** `docs/decisions/2026-12-08-optional-ai-reasoning.md`
 
-Optional Native / Local / Connected AI as a BRAIN cognitive extension. Native `brain_observations` uniqueness preserved. New `brain_ai_*` tables with authority / review_status / lifecycle, dependencies, activity, cost ledger. Package `semblon/brain/reasoning/` — planner, evidence pack, router, egress, permissions, cost, mock provider, trait retrieval reuse. Focus **Interpret with AI** (distinct from Lens askPhoto) via `Application.interpret_with_ai` + shell bridge. PRODUCT / PROGRAMME / MWFP / SEM-ARCH AI-1…AI-8 updated. Connected HTTP adapters exist behind egress; default Application path uses MockReasoningProvider until credentials are configured.
+Optional Native / Local / Connected AI as a BRAIN cognitive extension. Native `brain_observations` uniqueness preserved. New `brain_ai_*` tables with authority / review_status / lifecycle, dependencies, activity, cost ledger. Package `semblon/brain/reasoning/` — planner, evidence pack, router, egress, permissions, cost, mock provider (tests only), trait retrieval reuse. Focus **Interpret with AI** (distinct from Lens askPhoto) via `Application.interpret_with_ai` + shell bridge. PRODUCT / PROGRAMME / MWFP / SEM-ARCH AI-1…AI-8 updated. `Application.interpret_with_ai` resolves one provider for the selected mode: Local requires `destination_class=verified_local` on a loopback host; Connected requires `destination_class=authorised_remote` on a non-loopback host and an OS-backed credential slot. An unconfigured mode refuses. There is no local-to-connected fallback and no mock on this path.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests/brain/test_reasoning.py tests/test_schema.py tests/brain/test_schema_9_migration.py -q
 ```
 
 **Result:** `tests/brain/test_reasoning.py` + schema migration checks — **22 passed** (targeted). Full suite not run on this pass. Mock provider only for quality claims; Connected live quality not verified.
+
+**Provider route (2026-12-14):** `python -m pytest tests/brain/test_reasoning.py tests/brain/test_reasoning_route.py tests/test_schema.py -q` — **23 passed**. Native and an unconfigured Local mode refuse. A Connected configuration is ignored while Local is selected. A missing Connected credential stops before any request. A verified loopback endpoint is the provider that is called.
 
 ## Current branch addendum — Related to this photo (2026-11-05)
 

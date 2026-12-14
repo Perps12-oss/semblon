@@ -42,10 +42,12 @@ class CapabilityRouter:
                 continue
             if not required.issubset(provider.capabilities):
                 continue
+            if provider.kind == "local" and provider.destination_class != "verified_local":
+                continue
+            if provider.kind == "connected" and provider.destination_class != "authorised_remote":
+                continue
             if provider.endpoint_host and provider.endpoint_host not in authorised_endpoints:
-                # Local loopback may be pre-authorised by provider registration.
-                if not (provider.kind == "local" and provider.endpoint_host in {"127.0.0.1", "localhost"}):
-                    continue
+                continue
             candidates.append(provider)
 
         if not candidates:

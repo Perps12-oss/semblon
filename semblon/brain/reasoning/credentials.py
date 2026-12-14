@@ -12,6 +12,11 @@ from pathlib import Path
 SERVICE = "SemblonAI"
 
 
+def config_dir() -> Path:
+    """Semblon user config directory. Credentials and reasoning.json live here."""
+    return _config_dir()
+
+
 def _config_dir() -> Path:
     if sys.platform == "win32":
         base = Path.home() / "AppData" / "Local" / "Semblon"

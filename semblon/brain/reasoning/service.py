@@ -16,7 +16,7 @@ from semblon.brain.reasoning.lifecycle import (
 from semblon.brain.reasoning.modes import IntelligenceMode, parse_mode
 from semblon.brain.reasoning.permissions import AiRuntimePolicy
 from semblon.brain.reasoning.planner import plan_interpret
-from semblon.brain.reasoning.providers import MockReasoningProvider, ReasoningProvider
+from semblon.brain.reasoning.providers import ReasoningProvider
 from semblon.brain.reasoning.router import CapabilityRouter
 from semblon.brain.reasoning.traits import active_traits_for_media, media_ids_matching_traits
 from semblon.brain.reasoning.validator import validate_claims
@@ -72,7 +72,32 @@ def interpret_media(
             False, None, False, [], [], None, None, str(exc), "refused_permission"
         )
 
-    provs = providers or [MockReasoningProvider()]
+    # None and [] both mean "no provider". The mock is opt-in for tests.
+    provs = list(providers) if providers else []
+    if not provs:
+        label = "local" if mode is IntelligenceMode.LOCAL else "connected"
+        message = f"No authorised {label} provider is configured."
+        record_activity(
+            conn,
+            request_id=plan.pack.request_id,
+            mode=mode.value,
+            provider_name="none",
+            provider_kind="none",
+            endpoint_host=None,
+            destination_class="none",
+            capability_id=plan.capability_id,
+            media_id=media_id,
+            permissions=policy.permissions.as_dict(),
+            egress_summary={"refused": message},
+            outcome="refused_route",
+            error_redacted=message,
+        )
+        conn.commit()
+        return InterpretResult(
+            False, None, False, [], [], None, plan.pack.request_id,
+            message, "refused_route",
+        )
+
     router = CapabilityRouter(provs)
     try:
         provider = router.route(
@@ -96,6 +121,7 @@ def interpret_media(
             outcome="refused_route",
             error_redacted=str(exc),
         )
+        conn.commit()
         return InterpretResult(
             False, None, False, [], [], None, plan.pack.request_id, str(exc), "refused_route"
         )
@@ -125,6 +151,7 @@ def interpret_media(
             outcome="refused_budget",
             error_redacted=budget.reason,
         )
+        conn.commit()
         return InterpretResult(
             False, None, False, [], [], provider.name, plan.pack.request_id,
             budget.reason, "refused_budget",
@@ -149,6 +176,7 @@ def interpret_media(
             outcome="egress_error",
             error_redacted=str(exc),
         )
+        conn.commit()
         return InterpretResult(
             False, None, False, [], [], provider.name, plan.pack.request_id,
             str(exc), "egress_error",
@@ -186,6 +214,7 @@ def interpret_media(
             tokens_out=response.tokens_out,
             error_redacted="; ".join(validated.rejected) or "no claims",
         )
+        conn.commit()
         return InterpretResult(
             False, None, False, [], [], provider.name, plan.pack.request_id,
             "validation failed: " + ("; ".join(validated.rejected) or "no claims"),
@@ -210,6 +239,7 @@ def interpret_media(
             tokens_out=response.tokens_out,
             cost_estimate_usd=response.estimated_usd,
         )
+        conn.commit()
         return InterpretResult(
             True, None, False, claim_dicts, [], provider.name, plan.pack.request_id,
             None, "ephemeral_ok",
