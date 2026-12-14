@@ -12,6 +12,14 @@ Optional Native / Local / Connected AI as a BRAIN cognitive extension. Native `b
 
 **Provider route (2026-12-14):** `python -m pytest tests/brain/test_reasoning.py tests/brain/test_reasoning_route.py tests/test_schema.py -q` — **23 passed**. Native and an unconfigured Local mode refuse. A Connected configuration is ignored while Local is selected. A missing Connected credential stops before any request. A verified loopback endpoint is the provider that is called.
 
+Settings exposes Native / on this computer / Connected, and toggles for the open photo, words, date and size, and existing BRAIN knowledge. The connected key is an OS credential named by slot. A configured interpret sends a metadata-free JPEG of the open photo or the drawn region. Focus lists native recognition, what Semblon knows, and an unconfirmed AI interpretation on separate lines.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests/brain/test_reasoning.py tests/brain/test_reasoning_route.py tests/brain/test_reasoning_image.py tests/test_ai_settings_shell.py -q
+```
+
+**Result (2026-12-14):** **20 passed**. The open photo's camera tag is absent from the JPEG and from the local request body. Text and metadata stay out of the pack when those toggles are off. The key slot is stored in `appearance.json`; the secret is not. Focus keeps the three readings on separate lines. Native mode does not show the AI line.
+
 ## Current branch addendum — Related to this photo (2026-11-05)
 
 **Branch:** `grok/related-to-photo` · **Schema:** **12** · **Base:** `da5b0c2` (PR #221).

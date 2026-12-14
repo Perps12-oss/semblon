@@ -67,6 +67,8 @@ Native / Local / Connected. Granular permissions (analyse selected, read OCR, re
 
 `Application.interpret_with_ai` resolves one provider for the active mode from `reasoning.json` in the Semblon config directory (`SEMBLON_AI_CONFIG` overrides the path). `SEMBLON_AI_LOCAL_*` and `SEMBLON_AI_CONNECTED_*` override the file for that mode. Secrets stay in the OS credential store. The mock reasoner is not registered on this path. Local requires `destination_class=verified_local` and a loopback host. Connected requires `destination_class=authorised_remote`, a non-loopback host, and an `api_key_slot`. The other mode's provider is not a fallback.
 
+Settings stores the mode and the four read toggles in `appearance.json`. The connected key is saved by slot through the OS credential store. When a provider is configured and “look at the open photo” is on, the request carries a new JPEG: orientation applied, optional region cropped, EXIF removed. Focus shows native recognition, BRAIN knowledge, and the AI line as an unconfirmed interpretation.
+
 ## Provider security
 
 - OS-backed credentials (never plaintext API keys in SQLite).

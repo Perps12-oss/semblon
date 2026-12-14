@@ -31,6 +31,7 @@ RESET_MANIFEST: tuple[tuple[str, str, str], ...] = (
     ("appearance.json search_quality", "YES", "Canonical default = balanced"),
     ("appearance.json library_filter", "YES", "Canonical default = all"),
     ("appearance.json prefer_gpu", "YES", "Canonical default = unset → product_prefer_gpu()"),
+    ("appearance.json intelligence_mode and AI toggles", "YES", "Canonical default = native, toggles off; OS key is separate"),
     ("appearance.json (library file removed)", "YES", "All library-scoped presentation prefs"),
     ("Machine window_geometry (default Semblon dir)", "YES*", "Cleared when Reset removes that appearance.json"),
     ("Machine last_store (default Semblon dir)", "YES*", "Cleared only when Reset hits the default-dir prefs file"),

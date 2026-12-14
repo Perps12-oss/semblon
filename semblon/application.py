@@ -93,6 +93,19 @@ def activity_memory(store: Path, run_id: str | None = None) -> dict:
     return load_activity_memory(store, run_id)
 
 
+def _reasoning_image(app: Application, media_id: str, region: dict | None) -> tuple[bytes | None, str | None]:
+    """Metadata-free JPEG for the open photo, or a sentence when it cannot be read."""
+    from semblon.brain.reasoning.image_payload import prepared_image_jpeg
+
+    path = app.media_path(media_id)
+    if not path or not Path(path).is_file():
+        return None, "The photograph could not be read."
+    try:
+        return prepared_image_jpeg(Path(path), region), None
+    except (OSError, ValueError):
+        return None, "The photograph could not be read."
+
+
 class Application:
     """One process boundary. Shells do not open the store themselves."""
 
@@ -252,19 +265,41 @@ class Application:
             persist_observations=bool(perms_raw.get("persist_observations", True)),
         )
         resolved = resolve_providers(mode)
+        from semblon.ui_prefs import load_ai_key_slot
+
+        slot = load_ai_key_slot(self.store)
+        providers = list(resolved.providers)
+        if slot and providers and getattr(providers[0], "kind", "") == "connected":
+            providers[0].api_key_slot = slot
         policy = AiRuntimePolicy(
             mode=mode,
             permissions=perms,
             authorised_endpoints=resolved.endpoints,
         )
+        image_bytes = None
+        if providers and perms.analyse_selected:
+            image_bytes, image_error = _reasoning_image(self, str(media_id or ""), region)
+            if image_error:
+                return {
+                    "ok": False,
+                    "observation_id": None,
+                    "reused": False,
+                    "claims": [],
+                    "related_media": [],
+                    "provider_name": None,
+                    "request_id": None,
+                    "error": image_error,
+                    "outcome": "refused_permission",
+                }
         conn = connect(self.store)
         try:
             result = interpret_media(
                 conn,
                 str(media_id or ""),
                 policy,
-                list(resolved.providers),
+                providers,
                 region=dict(region) if region else None,
+                image_bytes=image_bytes,
             )
             return {
                 "ok": result.ok,

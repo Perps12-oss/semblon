@@ -56,6 +56,14 @@ KEY_SEARCH_MODE = "search_mode"
 KEY_SEARCH_QUALITY = "search_quality"
 KEY_LIBRARY_FILTER = "library_filter"
 KEY_PREFER_GPU = "prefer_gpu"
+KEY_INTELLIGENCE_MODE = "intelligence_mode"
+KEY_AI_ANALYSE = "ai_analyse_selected"
+KEY_AI_READ_TEXT = "ai_read_text"
+KEY_AI_READ_METADATA = "ai_read_metadata"
+KEY_AI_ACCESS_BRAIN = "ai_access_brain"
+KEY_AI_KEY_SLOT = "ai_key_slot"
+
+INTELLIGENCE_MODES = ("native", "local", "connected")
 
 # Machine-scoped keys (default Semblon data dir). Cleared when that file is
 # removed — including Reset of the default library.
@@ -254,6 +262,67 @@ def save_prefer_gpu(value: bool | None, store: Path | None = None) -> bool | Non
         return None
     kept = bool(value)
     update_prefs(store, **{KEY_PREFER_GPU: kept})
+    return kept
+
+
+def load_intelligence_mode(store: Path | None = None) -> str:
+    mode = str(load_prefs(store).get(KEY_INTELLIGENCE_MODE) or "").strip().lower()
+    return mode if mode in INTELLIGENCE_MODES else "native"
+
+
+def save_intelligence_mode(mode: str, store: Path | None = None) -> str:
+    kept = (mode or "native").strip().lower()
+    if kept not in INTELLIGENCE_MODES:
+        kept = "native"
+    update_prefs(store, **{KEY_INTELLIGENCE_MODE: kept})
+    return kept
+
+
+def _load_flag(store: Path | None, key: str) -> bool:
+    raw = load_prefs(store).get(key, False)
+    if isinstance(raw, bool):
+        return raw
+    return str(raw).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def load_ai_analyse_selected(store: Path | None = None) -> bool:
+    return _load_flag(store, KEY_AI_ANALYSE)
+
+
+def load_ai_read_text(store: Path | None = None) -> bool:
+    return _load_flag(store, KEY_AI_READ_TEXT)
+
+
+def load_ai_read_metadata(store: Path | None = None) -> bool:
+    return _load_flag(store, KEY_AI_READ_METADATA)
+
+
+def load_ai_access_brain(store: Path | None = None) -> bool:
+    return _load_flag(store, KEY_AI_ACCESS_BRAIN)
+
+
+def save_ai_permission(name: str, on: bool, store: Path | None = None) -> bool:
+    keys = {
+        "analyse_selected": KEY_AI_ANALYSE,
+        "read_extracted_text": KEY_AI_READ_TEXT,
+        "read_media_metadata": KEY_AI_READ_METADATA,
+        "access_brain_knowledge": KEY_AI_ACCESS_BRAIN,
+    }
+    key = keys.get(name)
+    if key is None:
+        raise ValueError(f"unknown AI permission: {name}")
+    kept = bool(on)
+    update_prefs(store, **{key: kept})
+    return kept
+
+
+def load_ai_key_slot(store: Path | None = None) -> str:
+    return str(load_prefs(store).get(KEY_AI_KEY_SLOT) or "").strip()
+
+
+def save_ai_key_slot(slot: str, store: Path | None = None) -> str:
+    kept = (slot or "").strip()
+    update_prefs(store, **{KEY_AI_KEY_SLOT: kept})
     return kept
 
 

@@ -96,6 +96,67 @@ Flickable {
         }
         Label { visible: shell.resultText !== ""; text: shell.resultText; color: Theme.text }
 
+        Heading { text: "Optional understanding" }
+        Label { text: "Native is the usual choice. A photograph leaves this computer only when you choose Connected, and only for the open photo." }
+        Flow {
+            width: parent.width; spacing: Theme.gap
+            Tool { objectName: "aiModeNative"; label: "Native"; selected: shell.intelligenceMode === "native"; onActivated: shell.setIntelligenceMode("native") }
+            Tool { objectName: "aiModeLocal"; label: "On this computer"; selected: shell.intelligenceMode === "local"; onActivated: shell.setIntelligenceMode("local") }
+            Tool { objectName: "aiModeConnected"; label: "Connected"; selected: shell.intelligenceMode === "connected"; onActivated: shell.setIntelligenceMode("connected") }
+        }
+        Flow {
+            width: parent.width; spacing: Theme.gap
+            Tool { objectName: "aiPermPhoto"; label: "Look at the open photo"; selected: shell.aiAnalyseSelected; onActivated: shell.setAiPermission("analyse_selected", !shell.aiAnalyseSelected) }
+            Tool { objectName: "aiPermText"; label: "Read words in the photo"; selected: shell.aiReadText; onActivated: shell.setAiPermission("read_extracted_text", !shell.aiReadText) }
+            Tool { objectName: "aiPermDate"; label: "Read the date and size"; selected: shell.aiReadMetadata; onActivated: shell.setAiPermission("read_media_metadata", !shell.aiReadMetadata) }
+            Tool { objectName: "aiPermBrain"; label: "Use what Semblon already knows"; selected: shell.aiAccessBrain; onActivated: shell.setAiPermission("access_brain_knowledge", !shell.aiAccessBrain) }
+        }
+        Label { text: "A connected key stays on this computer. It is not kept in the library." }
+        Rectangle {
+            width: parent.width; height: 36; radius: 3
+            color: Theme.surface
+            border.width: 1
+            border.color: Theme.line
+            TextInput {
+                id: aiSlot
+                objectName: "aiKeySlot"
+                anchors.fill: parent
+                anchors.margins: 8
+                text: shell.aiKeySlot
+                clip: true
+                font.family: Theme.ui
+                font.pixelSize: Theme.small
+                color: Theme.text
+                selectByMouse: true
+            }
+        }
+        Rectangle {
+            width: parent.width; height: 36; radius: 3
+            color: Theme.surface
+            border.width: 1
+            border.color: Theme.line
+            TextInput {
+                id: aiSecret
+                objectName: "aiKeyValue"
+                anchors.fill: parent
+                anchors.margins: 8
+                echoMode: TextInput.Password
+                clip: true
+                font.family: Theme.ui
+                font.pixelSize: Theme.small
+                color: Theme.text
+                selectByMouse: true
+            }
+        }
+        Tool {
+            objectName: "aiSaveKey"
+            label: "Save the key"
+            onActivated: {
+                shell.saveAiCredential(aiSlot.text, aiSecret.text)
+                aiSecret.text = ""
+            }
+        }
+
         Heading { text: "How much detail to show" }
         Flow {
             width: parent.width; spacing: Theme.gap

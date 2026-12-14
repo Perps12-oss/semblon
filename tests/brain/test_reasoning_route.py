@@ -47,13 +47,24 @@ def _library(tmp_path):
            embedding_dim, embedding_norm, config_json, runtime_json, arch, execution)
            VALUES ('run-ai','t','0.0.1','pack',2,'l2','{}','{}','x64','native')"""
     )
+    photo = tmp_path / "m1.jpg"
+    _jpeg_with_camera_tag(photo)
     conn.execute(
         "INSERT INTO media VALUES (?,?,?,?,?,?,?,?)",
-        ("m1", "folder", str(tmp_path / "m1.jpg"), "sha-m1", 10, 10, 1, 1),
+        ("m1", "folder", str(photo), "sha-m1", 32, 16, 1, 1),
     )
     conn.commit()
     conn.close()
     return store
+
+
+def _jpeg_with_camera_tag(path):
+    from PIL import Image
+
+    image = Image.new("RGB", (32, 16), (180, 20, 20))
+    exif = Image.Exif()
+    exif[0x010F] = "SECRET_CAMERA"
+    image.save(path, format="JPEG", exif=exif)
 
 
 def _ai_rows(store):
@@ -231,10 +242,11 @@ def test_application_connected_missing_key_stops_before_the_network(isolated_ai,
 
 def test_application_local_calls_the_configured_endpoint(isolated_ai, monkeypatch, tmp_path):
     class _Refuse(BaseHTTPRequestHandler):
+        body = b""
+
         def do_POST(self):
             length = int(self.headers.get("Content-Length") or 0)
-            if length:
-                self.rfile.read(length)
+            _Refuse.body = self.rfile.read(length) if length else b""
             self.send_response(404)
             self.end_headers()
 
@@ -257,6 +269,8 @@ def test_application_local_calls_the_configured_endpoint(isolated_ai, monkeypatc
     assert result["ok"] is False
     assert result["outcome"] == "egress_error"
     assert result["provider_name"] == "ollama"
+    assert b"SECRET_CAMERA" not in _Refuse.body
+    assert b'"images"' in _Refuse.body
     observations, activity = _ai_rows(store)
     assert observations == 0
     assert activity == [("egress_error", "ollama")]
