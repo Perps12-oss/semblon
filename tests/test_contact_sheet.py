@@ -378,6 +378,30 @@ def test_first_run_has_one_primary_action_and_dimmed_verbs(tmp_path, monkeypatch
         shutdown_shell(engine)
 
 
+def test_welcome_leaves_when_photos_are_on_the_roll_even_if_the_archive_count_stays_zero(tmp_path, monkeypatch):
+    from PySide6.QtCore import QObject
+
+    from semblon.application import Application
+    from semblon.native_shell.host import shutdown_shell
+
+    monkeypatch.setattr(Application, "archive_count", lambda self: 0)
+    app, engine, root, bridge = _boot_with_photo(tmp_path, monkeypatch)
+    try:
+        assert bridge.photoCount == 1
+        assert bridge.count == 0
+        assert bridge.empty is False
+        empty = root.findChild(QObject, "emptyState")
+        assert empty.property("visible") is False
+        assert root.findChild(QObject, "chooseFolder").property("visible") is False
+        assert root.findChild(QObject, "addFolder").property("visible") is True
+        verb = _by_label(root, "Find a person")
+        assert verb.property("dimmed") is False
+        assert verb.property("whyDimmed") == "Add photos first"
+        root.grabWindow().save("/opt/cursor/artifacts/welcome-cleared.png")
+    finally:
+        shutdown_shell(engine)
+
+
 def test_with_photos_the_add_button_returns_and_verbs_wake(tmp_path, monkeypatch):
     from PySide6.QtCore import QObject
 
