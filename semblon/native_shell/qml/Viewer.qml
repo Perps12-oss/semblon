@@ -5,6 +5,32 @@ Item {
     id: viewer
     objectName: "viewer"
     property bool active: shell.focusId !== ""
+    Rectangle {
+        objectName: "aiReadingCard"
+        z: 30
+        visible: viewer.active && aiReadingText.text !== ""
+        x: Theme.pad
+        y: 116
+        width: 320
+        height: aiReadingText.implicitHeight + 20
+        radius: 6
+        color: Theme.raised
+        border.width: 1
+        border.color: Theme.line
+        Text {
+            id: aiReadingText
+            objectName: "aiReading"
+            x: 12
+            y: 10
+            width: parent.width - 24
+            text: shell.aiPanelText
+            wrapMode: Text.WordWrap
+            font.family: Theme.ui
+            font.pixelSize: Theme.body
+            lineHeight: 1.25
+            color: Theme.text
+        }
+    }
     property bool loupeOn: false
     property bool dotsOn: true
     property real lx: 0
@@ -654,7 +680,7 @@ Item {
                 objectName: "interpretWithAi"
                 width: menuCol.width
                 label: "Interpret with AI"
-                hint: shell.intelligenceMode === "native" ? "Enable Local or Connected AI first" : "Optional reasoning · unconfirmed until reviewed"
+                hint: shell.intelligenceMode === "native" ? "Native is on. Change it in Settings." : "Unconfirmed until you accept it"
                 visible: viewer.previewId === ""
                 onActivated: moreMenu.pick(shell.interpretWithAi)
             }

@@ -62,6 +62,10 @@ class EvidencePack:
             "evidence_revision": self.evidence_revision,
             "task_definition": self.task_definition,
             "refs": [asdict(r) for r in self.evidence_refs],
+            "read_text": bool(self.permissions.get("read_extracted_text")),
+            "read_metadata": bool(self.permissions.get("read_media_metadata")),
+            "read_brain": bool(self.permissions.get("access_brain_knowledge")),
+            "image_scope": self.payload_manifest.image_scope,
         }
         raw = json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
         return hashlib.sha256(raw).hexdigest()
@@ -82,6 +86,38 @@ class EvidencePack:
             "evidence_revision": self.evidence_revision,
             "budget": asdict(self.budget),
         }
+
+
+_TEXT_KEYS = ("text", "ocr", "words", "lines", "transcript", "tokens")
+_META_KEYS = ("exif", "metadata", "datetime", "gps", "camera", "width", "height", "path")
+
+
+def visible_observations(
+    observations: list[dict[str, Any]],
+    *,
+    text: bool,
+    metadata: bool,
+) -> list[dict[str, Any]]:
+    """Drop text and file details the current permissions do not allow."""
+    kept: list[dict[str, Any]] = []
+    for obs in observations:
+        cap = str(obs.get("capability_id") or "").lower()
+        if not text and any(token in cap for token in ("ocr", "text")):
+            continue
+        if not metadata and any(token in cap for token in ("exif", "meta", "gps")):
+            continue
+        payload = dict(obs.get("payload") or {})
+        payload.pop("path", None)
+        if not text:
+            for key in _TEXT_KEYS:
+                payload.pop(key, None)
+        if not metadata:
+            for key in _META_KEYS:
+                payload.pop(key, None)
+        cleaned = dict(obs)
+        cleaned["payload"] = payload
+        kept.append(cleaned)
+    return kept
 
 
 def _table_exists(conn: sqlite3.Connection, name: str) -> bool:

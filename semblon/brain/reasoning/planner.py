@@ -14,6 +14,7 @@ from semblon.brain.reasoning.evidence_pack import (
     PayloadManifest,
     ResourceBudget,
     collect_native_context,
+    visible_observations,
 )
 from semblon.brain.reasoning.permissions import AiRuntimePolicy
 
@@ -49,6 +50,11 @@ def plan_interpret(
     include_brain = policy.permissions.access_brain_knowledge
     native, brain, contradictions, revision = collect_native_context(
         conn, media_id, include_brain=include_brain
+    )
+    native = visible_observations(
+        native,
+        text=policy.permissions.read_extracted_text,
+        metadata=policy.permissions.read_media_metadata,
     )
 
     steps = [

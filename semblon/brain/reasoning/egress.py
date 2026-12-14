@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import urllib.error
 import urllib.request
@@ -115,9 +116,14 @@ class EgressBoundary:
         content: list[dict[str, Any]] = [
             {"type": "text", "text": json.dumps(pack.to_provider_dict())}
         ]
-        # Image bytes intentionally omitted until strip-EXIF path lands in AI-1 hardening;
-        # text+native context still exercises the loop.
-        _ = image_bytes
+        if image_bytes:
+            encoded = base64.b64encode(image_bytes).decode("ascii")
+            content.append(
+                {
+                    "type": "image_url",
+                    "image_url": {"url": f"data:image/jpeg;base64,{encoded}"},
+                }
+            )
         body = {
             "model": provider.model_id,
             "messages": [
@@ -166,13 +172,14 @@ class EgressBoundary:
         *,
         image_bytes: bytes | None,
     ) -> ProviderResponse:
-        _ = image_bytes
-        body = {
+        body: dict[str, Any] = {
             "model": provider.model_id,
             "stream": False,
             "prompt": json.dumps(pack.to_provider_dict()),
             "format": "json",
         }
+        if image_bytes:
+            body["images"] = [base64.b64encode(image_bytes).decode("ascii")]
         url = provider.base_url.rstrip("/") + "/api/generate"
         parsed = self._post_json(url, body, headers={"Content-Type": "application/json"})
         text = str(parsed.get("response") or "")

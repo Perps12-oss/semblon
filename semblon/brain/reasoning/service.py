@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import sqlite3
 from dataclasses import dataclass
 from typing import Any
@@ -15,6 +16,7 @@ from semblon.brain.reasoning.lifecycle import (
 )
 from semblon.brain.reasoning.modes import IntelligenceMode, parse_mode
 from semblon.brain.reasoning.permissions import AiRuntimePolicy
+from semblon.brain.reasoning.evidence_pack import _table_exists, collect_native_context
 from semblon.brain.reasoning.planner import plan_interpret
 from semblon.brain.reasoning.providers import ReasoningProvider
 from semblon.brain.reasoning.router import CapabilityRouter
@@ -259,7 +261,7 @@ def interpret_media(
         model_id=response.model_id,
         model_version=response.model_version,
         request_id=plan.pack.request_id,
-        input_fingerprint=plan.pack.input_fingerprint(),
+        input_fingerprint=_fingerprint(plan.pack, image_bytes),
         evidence_revision=plan.pack.evidence_revision,
         payload={"claims": claim_dicts, "rejected": validated.rejected},
         confidence=claim_dicts[0].get("confidence"),
@@ -324,6 +326,14 @@ def interpret_media(
     )
 
 
+def _fingerprint(pack, image_bytes: bytes | None) -> str:
+    base = pack.input_fingerprint()
+    if not image_bytes:
+        return base
+    digest = hashlib.sha256(image_bytes).digest()
+    return hashlib.sha256(base.encode("utf-8") + b"\0" + digest).hexdigest()
+
+
 def focus_ai_panel(
     conn: sqlite3.Connection,
     media_id: str,
@@ -346,9 +356,50 @@ def focus_ai_panel(
         ai_influences_retrieval=policy.ai_influences_retrieval,
         hide_ai_knowledge=policy.hide_ai_knowledge,
     )
+    native, brain, _contradictions, _revision = collect_native_context(
+        conn, media_id, include_brain=True
+    )
+    labels: list[str] = []
+    for obs in native:
+        payload = obs.get("payload") or {}
+        tags = payload.get("tags") if isinstance(payload, dict) else None
+        if isinstance(tags, list):
+            for tag in tags:
+                label = tag.get("label") if isinstance(tag, dict) else tag
+                if label:
+                    labels.append(str(label))
+    brain_lines: list[str] = []
+    photo_ids = [int(node["node_id"]) for node in brain if node.get("node_id") is not None]
+    if photo_ids and _table_exists(conn, "brain_edges"):
+        photo_id = photo_ids[0]
+        linked = conn.execute(
+            """SELECT n.label
+                 FROM brain_edges e
+                 JOIN brain_nodes n ON n.id = e.target_node_id
+                WHERE e.source_node_id = ?
+                  AND n.node_type != 'Photo'
+                ORDER BY n.label
+                LIMIT 4""",
+            (photo_id,),
+        ).fetchall()
+        for row in linked:
+            label = row["label"]
+            if label and str(label) != media_id:
+                brain_lines.append(str(label))
+        conflict = conn.execute(
+            """SELECT COUNT(*) FROM brain_edges
+                WHERE contradiction_state != 'none'
+                  AND (source_node_id = ? OR target_node_id = ?)""",
+            (photo_id, photo_id),
+        ).fetchone()
+        count = int(conflict[0] if conflict else 0)
+        if count:
+            brain_lines.append(f"{count} conflicting notes")
     return {
         "mode": policy.mode,
         "ai_observations": active,
         "traits": traits,
         "related_by_traits": related,
+        "native_labels": labels[:8],
+        "brain_lines": brain_lines[:4],
     }

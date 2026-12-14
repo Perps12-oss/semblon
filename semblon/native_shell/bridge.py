@@ -275,6 +275,7 @@ _log = logging.getLogger(__name__)
 class ShellBridge(QObject):
     lensChanged = Signal()
     focusChanged = Signal()
+    aiSettingsChanged = Signal()
     diagnosticsChanged = Signal()
     libraryChanged = Signal()
     jobChanged = Signal()
@@ -390,6 +391,12 @@ class ShellBridge(QObject):
         self._screen_query_mode = self._load_screen_query_mode()
         self._screen_query_state = "idle"
         self._intelligence_mode = "native"  # native | local | connected
+        self._ai_analyse = False
+        self._ai_read_text = False
+        self._ai_read_metadata = False
+        self._ai_access_brain = False
+        self._ai_key_slot = ""
+        self._load_ai_settings()
         self._ai_hide = False
         self._ai_panel_text = ""
         self._ai_busy = False
@@ -3383,7 +3390,10 @@ class ShellBridge(QObject):
         except OSError:
             missing = True
         if missing:
+            self._ai_panel_text = ""
             self._report_missing_original()
+        else:
+            self._refresh_ai_panel()
         self.focusChanged.emit()
         self.diagnosticsChanged.emit()
 
@@ -4685,18 +4695,105 @@ class ShellBridge(QObject):
     def aiPanelText(self) -> str:
         return self._ai_panel_text
 
+    @Property(bool, notify=aiSettingsChanged)
+    def aiAnalyseSelected(self) -> bool:
+        return self._ai_analyse
+
+    @Property(bool, notify=aiSettingsChanged)
+    def aiReadText(self) -> bool:
+        return self._ai_read_text
+
+    @Property(bool, notify=aiSettingsChanged)
+    def aiReadMetadata(self) -> bool:
+        return self._ai_read_metadata
+
+    @Property(bool, notify=aiSettingsChanged)
+    def aiAccessBrain(self) -> bool:
+        return self._ai_access_brain
+
+    @Property(str, notify=aiSettingsChanged)
+    def aiKeySlot(self) -> str:
+        return self._ai_key_slot
+
+    def _load_ai_settings(self) -> None:
+        from semblon.ui_prefs import (
+            load_ai_access_brain,
+            load_ai_analyse_selected,
+            load_ai_key_slot,
+            load_ai_read_metadata,
+            load_ai_read_text,
+            load_intelligence_mode,
+        )
+
+        store = self._jobs.store
+        self._intelligence_mode = load_intelligence_mode(store)
+        self._ai_analyse = load_ai_analyse_selected(store)
+        self._ai_read_text = load_ai_read_text(store)
+        self._ai_read_metadata = load_ai_read_metadata(store)
+        self._ai_access_brain = load_ai_access_brain(store)
+        self._ai_key_slot = load_ai_key_slot(store)
+
+    def _ai_permissions(self) -> dict[str, bool]:
+        return {
+            "analyse_selected": self._ai_analyse,
+            "read_extracted_text": self._ai_read_text,
+            "read_media_metadata": self._ai_read_metadata,
+            "access_brain_knowledge": self._ai_access_brain,
+            "persist_observations": True,
+        }
+
     @Slot(str)
     def setIntelligenceMode(self, mode: str) -> None:
+        from semblon.ui_prefs import save_intelligence_mode
+
         key = (mode or "native").strip().lower()
         if key not in {"native", "local", "connected"}:
-            self._set_result("Intelligence mode must be native, local, or connected.")
+            self._set_result("Choose Native, on this computer, or Connected.")
             return
-        self._intelligence_mode = key
+        self._intelligence_mode = save_intelligence_mode(key, self._jobs.store)
         if key == "native":
             # Native excludes AI-derived retrieval influence; does not delete rows.
             self._ai_hide = False
         self.focusChanged.emit()
+        self.aiSettingsChanged.emit()
         self._refresh_ai_panel()
+
+    @Slot(str, bool)
+    def setAiPermission(self, name: str, on: bool) -> None:
+        from semblon.ui_prefs import save_ai_permission
+
+        allowed = {
+            "analyse_selected": "_ai_analyse",
+            "read_extracted_text": "_ai_read_text",
+            "read_media_metadata": "_ai_read_metadata",
+            "access_brain_knowledge": "_ai_access_brain",
+        }
+        attr = allowed.get(name)
+        if attr is None:
+            return
+        kept = save_ai_permission(name, bool(on), self._jobs.store)
+        setattr(self, attr, kept)
+        self.aiSettingsChanged.emit()
+
+    @Slot(str, str)
+    def saveAiCredential(self, slot: str, secret: str) -> None:
+        from semblon.brain.reasoning.credentials import store_secret
+        from semblon.ui_prefs import save_ai_key_slot
+
+        name = (slot or "").strip()
+        if not name or not secret:
+            self._set_result("Enter a name and a key. Nothing was saved.")
+            return
+        try:
+            store_secret(name, secret)
+        except (OSError, RuntimeError, ValueError):
+            self._set_result(
+                "This computer could not keep that key. Nothing was written to the library."
+            )
+            return
+        self._ai_key_slot = save_ai_key_slot(name, self._jobs.store)
+        self.aiSettingsChanged.emit()
+        self._set_result("The key is saved on this computer. It is not in the library.")
 
     @Slot()
     def interpretWithAi(self) -> None:
@@ -4707,9 +4804,12 @@ class ShellBridge(QObject):
             return
         if self._intelligence_mode == "native":
             self._set_result(
-                "Native intelligence is active.\n"
-                "Choose Local AI or Connected AI before Interpret with AI."
+                "Native intelligence is on.\n"
+                "Choose on this computer, or Connected, in Settings."
             )
+            return
+        if not self._ai_analyse:
+            self._set_result("Turn on “Look at the open photo” in Settings first.")
             return
         if self._ai_busy:
             self._set_result("An AI interpretation is already running.")
@@ -4725,6 +4825,7 @@ class ShellBridge(QObject):
                 media_id,
                 region=region,
                 mode=self._intelligence_mode,
+                permissions=self._ai_permissions(),
             )
         except Exception as exc:  # noqa: BLE001
             self._ai_busy = False
@@ -4736,61 +4837,52 @@ class ShellBridge(QObject):
             self.focusChanged.emit()
             self._set_result(rec.get("error") or "AI interpretation refused.")
             return
-        claims = rec.get("claims") or []
-        lines = ["AI interpretation · unconfirmed"]
-        for claim in claims[:3]:
-            text = claim.get("text") if isinstance(claim, dict) else None
-            if text:
-                lines.append(str(text))
-            traits = claim.get("traits") if isinstance(claim, dict) else None
-            if traits:
-                lines.append("Traits: " + ", ".join(str(t) for t in traits[:8]))
-        related = rec.get("related_media") or []
-        if related:
-            lines.append(
-                f"Related by AI traits: {len(related)} photograph"
-                + ("s" if len(related) != 1 else "")
-            )
-        lines.append(
-            f"Provider {rec.get('provider_name') or 'unknown'} · "
-            f"{'reused prior observation' if rec.get('reused') else 'new observation'}"
-        )
-        self._ai_panel_text = "\n".join(lines)
+        self._refresh_ai_panel()
         self.focusChanged.emit()
         self._set_result(self._ai_panel_text)
 
     def _refresh_ai_panel(self) -> None:
         media_id = self._session.focus_id
-        if not media_id or self._intelligence_mode == "native":
+        if not media_id:
             self._ai_panel_text = ""
             return
         try:
             panel = self._jobs.ai_focus_panel(
                 media_id,
                 mode=self._intelligence_mode,
-                hide=self._ai_hide,
+                hide=self._ai_hide or self._intelligence_mode == "native",
             )
         except Exception:  # noqa: BLE001
             return
-        obs = panel.get("ai_observations") or []
-        if not obs:
-            self._ai_panel_text = "No AI observations for this photograph yet."
-            return
-        lines = ["AI interpretation"]
-        for row in obs[:2]:
-            payload = row.get("payload") or {}
-            for claim in (payload.get("claims") or [])[:1]:
-                if isinstance(claim, dict) and claim.get("text"):
-                    lines.append(str(claim["text"]))
-            lines.append(
-                f"{row.get('authority')} · {row.get('review_status')} · {row.get('provider_name')}"
-            )
-        traits = panel.get("traits") or []
-        if traits:
-            lines.append("Traits: " + ", ".join(traits[:8]))
-        related = panel.get("related_by_traits") or []
-        if related:
-            lines.append(f"Related by AI traits: {len(related)}")
+        native = panel.get("native_labels") or []
+        brain = panel.get("brain_lines") or []
+        lines = [
+            "Native recognition",
+            ", ".join(native) if native else "Nothing recognised on this photograph yet.",
+            "",
+            "What Semblon knows",
+            "; ".join(brain) if brain else "Nothing saved about this photograph yet.",
+            "",
+            "AI interpretation",
+        ]
+        if self._intelligence_mode == "native":
+            lines.append("Native intelligence is on. No extra interpretation.")
+        else:
+            obs = panel.get("ai_observations") or []
+            if not obs:
+                lines.append("Unconfirmed. Nothing has been interpreted yet.")
+            for row in obs[:2]:
+                payload = row.get("payload") or {}
+                wrote = False
+                for claim in (payload.get("claims") or [])[:1]:
+                    if isinstance(claim, dict) and claim.get("text"):
+                        lines.append(str(claim["text"]))
+                        wrote = True
+                if wrote:
+                    lines.append("Unconfirmed interpretation")
+            traits = panel.get("traits") or []
+            if traits:
+                lines.append("Traits: " + ", ".join(str(item) for item in traits[:8]))
         self._ai_panel_text = "\n".join(lines)
 
     @Slot()
