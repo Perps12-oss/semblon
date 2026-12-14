@@ -211,6 +211,58 @@ def _stamp_phase(result: Result, phase: str) -> Result:
     return Result(result.state, result.message, data)
 
 
+def _known_photo_folders(store: Path, extra: Path | None = None) -> list[Path]:
+    """Folders already added, newest run first. A folder inside another is left out."""
+    raw: list[Path] = []
+    if extra is not None:
+        raw.append(Path(extra))
+    if Path(store).is_file():
+        conn = None
+        try:
+            conn = connect_readonly(store)
+            rows = conn.execute(
+                "SELECT config_json FROM runs ORDER BY started_at DESC, run_id DESC"
+            ).fetchall()
+        except (sqlite3.Error, OSError):
+            rows = []
+        finally:
+            if conn is not None:
+                conn.close()
+        for row in rows:
+            try:
+                cfg = json.loads(row["config_json"] or "{}")
+            except (json.JSONDecodeError, TypeError, KeyError):
+                continue
+            folder = cfg.get("folder") if isinstance(cfg, dict) else None
+            if folder:
+                raw.append(Path(str(folder)))
+    dirs: list[Path] = []
+    seen: set[str] = set()
+    for folder in raw:
+        try:
+            resolved = folder.expanduser().resolve()
+        except OSError:
+            continue
+        if not resolved.is_dir():
+            continue
+        key = os.path.normcase(str(resolved))
+        if key in seen:
+            continue
+        seen.add(key)
+        dirs.append(resolved)
+    outer: list[Path] = []
+    for folder in dirs:
+        key = os.path.normcase(str(folder))
+        if any(
+            key.startswith(os.path.normcase(str(other)) + os.sep)
+            for other in dirs
+            if other != folder
+        ):
+            continue
+        outer.append(folder)
+    return outer
+
+
 class _VisualSearchThread(QThread):
     """Region and similar lookups off the UI thread. The slot applies the result."""
 
@@ -337,6 +389,7 @@ class ShellBridge(QObject):
         self._category_job = ""
         self._category_resume = ""
         self._last_folder: Path | None = None
+        self._sync_queue: list[Path] = []
         self._resume_ready = False
         self._cancel_requested = False
         self._empty = self._jobs.archive_count() == 0
@@ -6516,20 +6569,19 @@ class ShellBridge(QObject):
 
     @Slot()
     def rescanFolder(self) -> None:
-        """Re-run the last folder through the existing ingest door with reprocess."""
+        """Look through folders already in the library for photos that are not there yet."""
         if self._jobs.busy:
-            self._apply_result(Result("unavailable", "Rescan: a folder is already being added."))
+            self._apply_result(Result("unavailable", "Something is already running."))
             return
-        if self._last_folder is None or not Path(self._last_folder).is_dir():
-            folder = QFileDialog.getExistingDirectory(None, "Choose a folder to look through again")
-            if not folder:
-                self._apply_result(Result("empty", "Rescan: add a folder first."))
-                return
-            self._apply_result(Result("ready", "Rescan: looking through that folder again."))
-            self._start_ingest(Path(folder), reprocess=True)
+        folders = _known_photo_folders(self._jobs.store, self._last_folder)
+        if not folders:
+            self._sync_queue = []
+            self._apply_result(Result("empty", "Add a folder of photos first."))
             return
-        self._apply_result(Result("ready", "Rescan: looking through that folder again."))
-        self._start_ingest(self._last_folder, reprocess=True)
+        self._sync_queue = folders[1:]
+        self._apply_result(Result("ready", "Checking for new photos."))
+        if not self._start_ingest(folders[0], reprocess=False):
+            self._sync_queue = []
 
     def _local_path(self, raw: str) -> str:
         text = str(raw or "").strip()
@@ -6965,7 +7017,7 @@ class ShellBridge(QObject):
         self._path_cache[media_id] = path
         return path or None
 
-    def _start_ingest(self, folder: Path, *, resume: bool = False, reprocess: bool = False) -> None:
+    def _start_ingest(self, folder: Path, *, resume: bool = False, reprocess: bool = False) -> bool:
         from semblon.observers import resolve_product_observers
 
         self._last_folder = Path(folder)
@@ -6987,10 +7039,11 @@ class ShellBridge(QObject):
                 reprocess=bool(reprocess),
             )
         except JobBusy:
-            return
+            return False
         self._surface_state = "loading"
         self.surfaceChanged.emit()
         self._poll_job()
+        return True
 
     def _on_worker_progress(self, ev) -> None:
         current = getattr(ev, "current", None)
@@ -7079,6 +7132,16 @@ class ShellBridge(QObject):
         self._refresh_library()
         self._poll_job()
         self.jobChanged.emit()
+        self._continue_photo_sync()
+
+    def _continue_photo_sync(self) -> None:
+        if self._terminal_status != "completed":
+            self._sync_queue = []
+            return
+        while self._sync_queue and not self._jobs.busy:
+            nxt = self._sync_queue.pop(0)
+            if Path(nxt).is_dir() and self._start_ingest(Path(nxt), reprocess=False):
+                return
 
     def _poll_job(self) -> None:
         active = self._session.job_active()

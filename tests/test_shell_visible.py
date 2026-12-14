@@ -151,7 +151,7 @@ def test_visible_windows_shell_exercises_exposed_controls(tmp_path, monkeypatch)
         click(name)
         log.append(f"click {name} notice={bridge.noticeText!r} state={bridge.surfaceState}")
     assert started.wait(3)
-    assert seen.get("reprocess") is True
+    assert seen.get("reprocess") is False
     bridge.setMode("advanced")
     for _ in range(8):
         app.processEvents()

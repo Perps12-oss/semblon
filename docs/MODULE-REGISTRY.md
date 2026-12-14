@@ -4,7 +4,7 @@
 
 **Current-source addendum — 2026-10-27:** `Application` owns the only `JobEngine` and archive session. Production UI is PySide6 `semblon shell`; the QML root is `semblon/native_shell/qml/Table.qml` (not `Shell.qml`). `native_shell/host.py` exposes the existing `ArchiveModel`, `PeopleModel`, and Similar model to that one shell. Current surfaces are Roll, Light Table, People, Focus (`Viewer.qml`), and the branch's Discover chooser (`DiscoverSheet.qml`). See `docs/UI-EXPOSURE-MAP.md` for current navigation and `docs/BUILD-STATUS.md` for evidence/readiness.
 
-**Category scanning caveat:** existing `rescanFolder()` calls `_start_ingest(..., reprocess=True)`; it is a broad ingest/cluster rerun, not a targeted People/Objects/Regions/Words backfill. Do not expose it as a category scan. The separate category-backfill design is in `docs/decisions/2026-10-27-category-backfill.md`.
+**Category scanning caveat:** `rescanFolder()` walks folders already recorded on runs and adds photos that are not there yet (`reprocess` stays false). It is not a targeted People/Objects/Regions/Words backfill. Do not expose it as a category scan. The separate category-backfill design is in `docs/decisions/2026-10-27-category-backfill.md`.
 
 **Date:** 2026-09-28  
 **Commit:** `35eeb72` (`35eeb72ede013ca8d61a78661e9fa9ba1a15c1f4`, `origin/main`, merge of PR #115)  

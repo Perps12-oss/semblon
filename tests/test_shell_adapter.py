@@ -231,42 +231,141 @@ def test_pack_and_model_file_stay_local(tmp_path, monkeypatch):
     assert store.is_file()
 
 
-def test_rescan_forwards_existing_reprocess_flag(tmp_path, monkeypatch):
+def _record_folder(conn, run_id: str, started_at: str, folder: Path) -> None:
+    import json
+
+    conn.execute(
+        """INSERT INTO runs(run_id, started_at, software_version, pack_id,
+           embedding_dim, embedding_norm, config_json, runtime_json, arch, execution)
+           VALUES (?,?,?,?,?,?,?,?,?,?)""",
+        (
+            run_id,
+            started_at,
+            "0.0.1",
+            "pack-a",
+            2,
+            "l2",
+            json.dumps({"folder": str(folder)}),
+            "{}",
+            "x64",
+            "emulated",
+        ),
+    )
+
+
+def test_check_for_new_photos_syncs_recorded_folders_without_a_picker(tmp_path, monkeypatch):
     pytest.importorskip("PySide6")
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
-    import threading
     import time
 
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication, QFileDialog
 
     from semblon.native_shell.bridge import ShellBridge
     from semblon.native_shell.model import ArchiveModel
 
-    seen = {}
-    started = threading.Event()
+    store = tmp_path / "s.sqlite"
+    newer = tmp_path / "newer"
+    older = tmp_path / "older"
+    newer.mkdir()
+    older.mkdir()
+    conn = connect(store)
+    init_db(conn)
+    _record_folder(conn, "r-new", "2026-02-01T00:00:00Z", newer)
+    _record_folder(conn, "r-old", "2026-01-01T00:00:00Z", older)
+    conn.commit()
+    conn.close()
+
+    seen = []
+    dialogs = {"n": 0}
 
     def fake_process(folder, **kwargs):
-        seen["reprocess"] = kwargs.get("reprocess")
-        seen["folder"] = str(folder)
-        started.set()
+        seen.append((Path(folder).resolve(), kwargs.get("reprocess")))
         return {"run_id": "r", "out": None}
 
+    def refuse_dialog(*_args, **_kwargs):
+        dialogs["n"] += 1
+        return ""
+
     monkeypatch.setattr("semblon.process.process_folder", fake_process)
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", refuse_dialog)
+    monkeypatch.setattr(
+        "semblon.native_shell.bridge.QFileDialog.getExistingDirectory",
+        refuse_dialog,
+    )
     app = QApplication.instance() or QApplication([])
-    jobs = Application(tmp_path / "s.sqlite")
+    jobs = Application(store)
     bridge = ShellBridge(ArchiveModel(jobs), jobs)
-    folder = tmp_path / "photos"
-    folder.mkdir()
-    bridge._last_folder = folder
     bridge.rescanFolder()
-    assert started.wait(3)
     deadline = time.monotonic() + 3
+    while len(seen) < 2 and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.02)
     while jobs.busy and time.monotonic() < deadline:
         app.processEvents()
         time.sleep(0.02)
-    assert seen["reprocess"] is True
-    assert bridge.noticeText.startswith("Rescan:")
+    assert seen == [(newer.resolve(), False), (older.resolve(), False)]
+    assert dialogs["n"] == 0
+    assert bridge.noticeText == "Checking for new photos."
+    assert bridge.resultText == "Checking for new photos."
     bridge.shutdown()
+
+
+def test_check_for_new_photos_does_not_open_a_picker_when_no_folder_is_known(tmp_path, monkeypatch):
+    pytest.importorskip("PySide6")
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+
+    from PySide6.QtWidgets import QApplication, QFileDialog
+
+    from semblon.native_shell.bridge import ShellBridge
+    from semblon.native_shell.model import ArchiveModel
+
+    store = tmp_path / "s.sqlite"
+    conn = connect(store)
+    init_db(conn)
+    conn.close()
+    called = {"process": 0, "dialog": 0}
+
+    def fake_process(*_args, **_kwargs):
+        called["process"] += 1
+        return {"run_id": "r", "out": None}
+
+    def refuse_dialog(*_args, **_kwargs):
+        called["dialog"] += 1
+        return ""
+
+    monkeypatch.setattr("semblon.process.process_folder", fake_process)
+    monkeypatch.setattr(
+        "semblon.native_shell.bridge.QFileDialog.getExistingDirectory",
+        refuse_dialog,
+    )
+    app = QApplication.instance() or QApplication([])
+    jobs = Application(store)
+    bridge = ShellBridge(ArchiveModel(jobs), jobs)
+    bridge.rescanFolder()
+    app.processEvents()
+    assert called == {"process": 0, "dialog": 0}
+    assert bridge.noticeText == "Add a folder of photos first."
+    bridge.shutdown()
+
+
+def test_known_photo_folders_keep_the_outer_directory(tmp_path):
+    pytest.importorskip("PySide6")
+    from semblon.native_shell.bridge import _known_photo_folders
+
+    store = tmp_path / "s.sqlite"
+    parent = tmp_path / "photos"
+    child = parent / "trip"
+    parent.mkdir()
+    child.mkdir()
+    missing = tmp_path / "gone"
+    conn = connect(store)
+    init_db(conn)
+    _record_folder(conn, "r-child", "2026-03-01T00:00:00Z", child)
+    _record_folder(conn, "r-parent", "2026-01-01T00:00:00Z", parent)
+    _record_folder(conn, "r-missing", "2026-04-01T00:00:00Z", missing)
+    conn.commit()
+    conn.close()
+    assert _known_photo_folders(store) == [parent.resolve()]
 
 
 def test_shell_exposes_facet_settings_and_similar(tmp_path, monkeypatch):
